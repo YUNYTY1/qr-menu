@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Link, Outlet, useNavigate, useParams } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase, unwrap } from '@/lib/supabase'
 import { useData } from '@/hooks/useData'
 import { effStatus, one, STATUS_LABEL } from '@/lib/status'
@@ -19,10 +19,12 @@ import {
 } from './RestaurantContext'
 import PlanBanner from './PlanBanner'
 import SupportButton from './SupportButton'
+import ChooseProductsGate from './ChooseProductsGate'
 
 export default function PanelLayout() {
   const { rid = '' } = useParams()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { profile, memberships, signOut } = useAuth()
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [pendingAction, setPendingAction] = useState<PendingNavigationAction>(null)
@@ -55,7 +57,13 @@ export default function PanelLayout() {
     if (!allowed) throw new Error('No tienes acceso a este restaurante.')
     const restaurant = await unwrap<Restaurant>(supabase.from('restaurants').select('*').eq('id', rid).single())
     const sub = await unwrap<any>(supabase.from('subscriptions').select('*, plans(*)').eq('restaurant_id', rid).maybeSingle())
-    return { restaurant, sub }
+    // Solo los productos publicados cuentan para el límite del plan
+    const { count } = await supabase
+      .from('products')
+      .select('id', { count: 'exact', head: true })
+      .eq('restaurant_id', rid)
+      .eq('is_published', true)
+    return { restaurant, sub, published: count ?? 0 }
   }, [rid, allowed])
 
   const ctx: RestaurantCtx | null = useMemo(() => {
@@ -63,14 +71,21 @@ export default function PanelLayout() {
     const subscription = data.sub as Subscription | null
     const plan = one<Plan>(subscription?.plans as Plan | Plan[] | null)
     const status = effStatus(subscription)
+    const limits = isSuper ? FULL_LIMITS : { ...STARTER_LIMITS, ...(plan?.limits ?? {}) }
+    const canWrite = isSuper || status === 'activo' || status === 'pendiente'
+    const publishedProducts = data.published
+    const overProductLimit =
+      !isSuper && canWrite && limits.max_products >= 0 && publishedProducts > limits.max_products
     return {
       restaurant: data.restaurant,
       subscription,
       plan,
       status,
-      limits: isSuper ? FULL_LIMITS : { ...STARTER_LIMITS, ...(plan?.limits ?? {}) },
-      canWrite: isSuper || status === 'activo' || status === 'pendiente',
+      limits,
+      canWrite,
       isSuperadmin: isSuper,
+      publishedProducts,
+      overProductLimit,
       reload,
       hasUnsavedChanges,
       setHasUnsavedChanges,
@@ -89,6 +104,9 @@ export default function PanelLayout() {
     { to: `${base}/info`, label: 'Mi restaurante', icon: 'store' },
     { to: `${base}/plan`, label: 'Mi plan', icon: 'plans' },
   ]
+
+  // Si el restaurante se pasa del límite de su plan, solo puede ver "Mi plan" hasta elegir sus productos
+  const onPlanPage = pathname.replace(/\/+$/, '').endsWith('/plan')
 
   const top = (
     <div className="space-y-2.5 rounded-2xl border border-white/10 bg-slate-800/90 p-3.5 shadow-inner">
@@ -164,7 +182,7 @@ export default function PanelLayout() {
             </div>
           )}
           <PlanBanner />
-          <Outlet />
+          {ctx.overProductLimit && !onPlanPage ? <ChooseProductsGate /> : <Outlet />}
         </RestaurantContext.Provider>
       )}
 

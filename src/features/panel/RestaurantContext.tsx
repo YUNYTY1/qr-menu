@@ -14,6 +14,10 @@ export interface RestaurantCtx {
   status: SubStatus
   canWrite: boolean
   isSuperadmin: boolean
+  /** Productos publicados (los únicos que cuentan para el límite del plan) */
+  publishedProducts: number
+  /** true si tiene más productos activos que los que permite su plan */
+  overProductLimit: boolean
   reload: () => void
   hasUnsavedChanges?: boolean
   setHasUnsavedChanges?: (dirty: boolean) => void

@@ -85,9 +85,12 @@ export default function ProductsPage() {
   const filtered = (data?.products ?? []).filter(
     (p) => (!cat || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))
   )
+  // Solo los productos publicados (activos) cuentan para el límite del plan
   const total = data?.products.length ?? 0
+  const published = data?.products.filter((p) => p.is_published).length ?? 0
+  const hiddenCount = total - published
   const max = limits.max_products
-  const reached = max >= 0 && total >= max
+  const reached = max >= 0 && published >= max
   const branches = data?.branches ?? []
 
   function triggerPulse(id: string) {
@@ -144,6 +147,13 @@ export default function ProductsPage() {
     if (!form.name.trim()) return setErr('Escribe el nombre del producto.')
     if (price === null) return setErr('El precio no es válido.')
     if (!form.category_id) return setErr('Selecciona una categoría. Si no tienes, crea una primero.')
+
+    // Publicar un producto oculto cuenta para el límite: avisar antes de intentar
+    const wasPublished = form.id ? (data?.products.find((x) => x.id === form.id)?.is_published ?? false) : false
+    if (form.is_published && !wasPublished && reached) {
+      return setErr('Llegaste al límite de productos activos de tu plan. Oculta otro producto primero.')
+    }
+
     setBusy(true)
     setErr(null)
     try {
@@ -219,6 +229,11 @@ export default function ProductsPage() {
   }
 
   function togglePublished(p: Product) {
+    // Publicar un producto oculto suma al límite del plan
+    if (!p.is_published && reached) {
+      toast('Llegaste al límite de productos activos. Oculta otro primero.', 'error')
+      return Promise.resolve()
+    }
     return patch(p, { is_published: !p.is_published }, p.is_published ? 'Producto oculto' : 'Producto publicado')
   }
 
@@ -226,7 +241,7 @@ export default function ProductsPage() {
     <div>
       <PageHeader
         title="Productos"
-        subtitle={`${total} de ${max < 0 ? 'ilimitados' : max} productos en tu carta`}
+        subtitle={`${published} de ${max < 0 ? 'ilimitados' : max} productos activos${hiddenCount > 0 ? ` · ${hiddenCount} ${hiddenCount === 1 ? 'oculto' : 'ocultos'}` : ''}`}
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Button
@@ -250,7 +265,7 @@ export default function ProductsPage() {
 
       {reached && (
         <p className="anim-pop-in mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Llegaste al límite de productos de tu plan. Contacta a Grupo Underty para ampliarlo.
+          Llegaste al límite de productos activos de tu plan. Oculta alguno para publicar otro, o contacta a Grupo Underty para ampliarlo.
         </p>
       )}
 
@@ -336,6 +351,7 @@ export default function ProductsPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {filtered.map((p) => {
               const unavailCount = p.unavailable_branch_ids?.length ?? 0
+              const cannotPublish = !p.is_published && reached
               return (
                 <Card
                   key={p.id}
@@ -439,8 +455,14 @@ export default function ProductsPage() {
                       </IconButton>
 
                       <IconButton
-                        label={p.is_published ? 'Ocultar temporalmente' : 'Publicar'}
-                        disabled={!canWrite}
+                        label={
+                          p.is_published
+                            ? 'Ocultar temporalmente'
+                            : cannotPublish
+                              ? 'Llegaste al límite de productos activos'
+                              : 'Publicar'
+                        }
+                        disabled={!canWrite || cannotPublish}
                         onClick={() => togglePublished(p)}
                       >
                         <Icon name={p.is_published ? 'eye' : 'eyeoff'} className="h-4 w-4" />
@@ -481,6 +503,7 @@ export default function ProductsPage() {
             <SheetAction
               icon={menuFor.is_published ? 'eye' : 'eyeoff'}
               label={menuFor.is_published ? 'Ocultar temporalmente' : 'Publicar'}
+              disabled={!menuFor.is_published && reached}
               onClick={() => { const p = menuFor; setMenuFor(null); togglePublished(p) }}
             />
             <SheetAction
@@ -615,7 +638,7 @@ export default function ProductsPage() {
           restaurantId={restaurant.id}
           currency={restaurant.currency}
           existing={data?.categories ?? []}
-          slots={max < 0 ? -1 : Math.max(0, max - total)}
+          slots={max < 0 ? -1 : Math.max(0, max - published)}
           onClose={() => setImporting(false)}
           onDone={() => {
             setImporting(false)

@@ -59,6 +59,7 @@ export interface Subscription {
   start_date: string | null
   end_date: string | null
   notes: string | null
+  limits_grace_until?: string | null
   plans?: Plan | null
 }
 
