@@ -69,6 +69,11 @@ export default function PlanPage() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<'mp' | 'manual' | 'upgrade' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  // Mejora de plan (comprobante propio)
+  const [showUpgrade, setShowUpgrade] = useState(false)
+  const [upFile, setUpFile] = useState<File | null>(null)
+  const [upNote, setUpNote] = useState('')
+  const upFileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (data?.sub && !planId) setPlanId(data.sub.plan_id) }, [data, planId])
 
@@ -105,6 +110,9 @@ export default function PlanPage() {
   const upgradeTarget = current ? plans.find((p) => Number(p.price) > Number(current.price)) : undefined
   const upgradeCost =
     current && upgradeTarget ? Math.round((Number(upgradeTarget.price) - Number(current.price)) * 100) / 100 : 0
+  const pendingUpgrade = orders.some(
+    (o) => (o as { kind?: string }).kind === 'upgrade' && o.status === 'pending',
+  )
   const canUpgrade = !!upgradeTarget && upgradeCost > 0 && status === 'activo' && !!sub?.end_date && !isSuperadmin
 
   async function payMP() {
@@ -129,24 +137,23 @@ export default function PlanPage() {
     } catch (e) { toast(errMsg(e), 'error'); setBusy(null) }
   }
 
-  async function payUpgrade() {
+  async function sendUpgradeProof() {
     if (!upgradeTarget) return
+    if (!upFile) return toast('Sube la captura de tu pago (Yape, Plin o transferencia).', 'error')
     setBusy('upgrade')
     try {
-      const { data: res, error } = await supabase.functions.invoke('create-checkout', {
-        body: {
-          restaurant_id: restaurant.id,
-          plan_id: upgradeTarget.id,
-          kind: 'upgrade',
-        },
-      })
-      if (error) {
-        let msg = errMsg(error)
-        if (error instanceof FunctionsHttpError) { try { msg = (await error.context.json()).error ?? msg } catch { /* */ } }
-        throw new Error(msg)
-      }
-      window.location.href = res.url
-    } catch (e) { toast(errMsg(e), 'error'); setBusy(null) }
+      const path = await uploadProof(restaurant.id, upFile)
+      await unwrap(supabase.rpc('create_manual_upgrade_order', {
+        p_restaurant: restaurant.id,
+        p_plan: upgradeTarget.id,
+        p_proof_path: path,
+        p_note: upNote.trim() || null,
+      }))
+      toast('Comprobante enviado. Activaremos tu mejora apenas lo confirmemos.')
+      setUpFile(null); setUpNote(''); setShowUpgrade(false)
+      if (upFileRef.current) upFileRef.current.value = ''
+      reload()
+    } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
   }
 
   async function sendProof() {
@@ -212,9 +219,13 @@ export default function PlanPage() {
               </p>
               <p className="mt-2 text-xs text-slate-500">{planFeatures(upgradeTarget).join(' · ')}</p>
             </div>
-            {settings.mp_enabled ? (
-              <Button loading={busy === 'upgrade'} onClick={payUpgrade}>
-                💳 Mejorar por {money('S/', upgradeCost)}
+            {pendingUpgrade ? (
+              <p className="max-w-[16rem] rounded-xl bg-sky-50 p-3 text-sm text-sky-800">
+                Tu mejora está en revisión. Te activaremos el plan apenas confirmemos tu pago.
+              </p>
+            ) : hasManual ? (
+              <Button onClick={() => setShowUpgrade((v) => !v)}>
+                📱 Mejorar por {money('S/', upgradeCost)}
               </Button>
             ) : (
               <p className="max-w-[16rem] text-sm text-slate-600">
@@ -223,6 +234,21 @@ export default function PlanPage() {
               </p>
             )}
           </div>
+
+          {showUpgrade && hasManual && !pendingUpgrade && (
+            <div className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-sm font-semibold">Paga exactamente <span className="text-brand-700">{money('S/', upgradeCost)}</span> a:</p>
+              <ul className="space-y-1 text-sm text-slate-700">
+                {settings.yape_number && <li>📱 <strong>Yape / Plin:</strong> {settings.yape_number}{settings.yape_name ? ` (${settings.yape_name})` : ''}</li>}
+                {settings.bank_account && <li>🏦 <strong>{settings.bank_name || 'Banco'}:</strong> {settings.bank_account}{settings.bank_cci ? ` · CCI ${settings.bank_cci}` : ''}</li>}
+              </ul>
+              <p className="text-xs text-slate-500">Luego sube la captura del pago. Confirmamos y activamos tu mejora (normalmente en pocas horas).</p>
+              <input ref={upFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setUpFile(e.target.files?.[0] ?? null)}
+                className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white" />
+              <Field label="Nota (opcional)"><Textarea value={upNote} maxLength={300} rows={2} onChange={(e) => setUpNote(e.target.value)} placeholder="Ej.: pagué desde el Yape de Juan" /></Field>
+              <Button loading={busy === 'upgrade'} onClick={sendUpgradeProof}>Enviar comprobante</Button>
+            </div>
+          )}
         </Card>
       )}
 

@@ -15,8 +15,10 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
 
 export function cleanPhone(raw: string): string {
   const d = raw.replace(/\D/g, '')
-  const cc = import.meta.env.VITE_DEFAULT_COUNTRY_CODE ?? '51'
-  return cc && d.length <= 9 ? cc + d : d
+  if (!d) return ''
+  const cc = (import.meta.env.VITE_DEFAULT_COUNTRY_CODE ?? '51').replace(/\D/g, '')
+  if (d.length <= 9 && cc) return cc + d
+  return d
 }
 
 export function googleMapsUrl(lat?: number | null, lng?: number | null): string | null {

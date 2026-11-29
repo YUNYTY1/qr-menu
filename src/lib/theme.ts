@@ -8,7 +8,12 @@ export const TEMPLATES = [
 ] as const
 export const FONTS = ['Inter', 'Poppins', 'Montserrat', 'Playfair Display', 'Lora'] as const
 export const CARD_STYLES = [
-  { id: 'redondeada', label: 'Redondeada' }, { id: 'plana', label: 'Plana' }, { id: 'sombra', label: 'Con sombra' },
+  { id: 'redondeada', label: 'Redondeada' },
+  { id: 'plana', label: 'Plana' },
+  { id: 'sombra', label: 'Con sombra' },
+  { id: 'suave', label: 'Suave' },
+  { id: 'elevada', label: 'Elevada' },
+  { id: 'borde', label: 'Con borde marcado' },
 ] as const
 export const LAYOUTS = [
   { id: 'horizontal', label: 'Tarjetas horizontales' },

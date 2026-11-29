@@ -6,7 +6,7 @@ import { Ico } from './menuHelpers'
 
 export function Thumb({ p, available, className }: { p: Product; available: boolean; className: string }) {
   return (
-    <div className={`relative overflow-hidden bg-[var(--secondary)] ${className}`}>
+    <div className={`relative overflow-hidden bg-[var(--surface)] ${className}`}>
       <img src={p.image_url ?? ''} alt={prettyTitle(p.name)} loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover ${available ? '' : 'grayscale'}`} />
     </div>
   )
@@ -16,7 +16,7 @@ export function Thumb({ p, available, className }: { p: Product; available: bool
 function Media({ p, available, className }: { p: Product; available: boolean; className: string }) {
   if (p.image_url) return <Thumb p={p} available={available} className={className} />
   return (
-    <div className={`flex items-center justify-center bg-[var(--secondary)] text-2xl font-bold text-[var(--primary)] ${className}`}>
+    <div className={`flex items-center justify-center bg-[var(--surface)] text-2xl font-bold text-[var(--primary)] ${className}`}>
       {prettyTitle(p.name).charAt(0)}
     </div>
   )
@@ -60,11 +60,22 @@ export function ProductCard({
   onFav: () => void
 }) {
   const plana = theme.card_style === 'plana'
-  const card = plana
-    ? 'rounded-none border-b border-[var(--border)] bg-transparent'
-    : theme.card_style === 'sombra'
-      ? 'rounded-3xl bg-[var(--surface)] shadow-lg shadow-black/10'
-      : 'rounded-3xl border border-[var(--card-border)] bg-[var(--surface)]'
+  const card = (() => {
+    switch (theme.card_style) {
+      case 'plana':
+        return 'rounded-none border-b border-[var(--border)] bg-transparent'
+      case 'sombra':
+        return 'rounded-3xl bg-[var(--surface)] shadow-lg shadow-black/10'
+      case 'suave':
+        return 'rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] shadow-sm shadow-black/5'
+      case 'elevada':
+        return 'rounded-3xl bg-[var(--surface)] shadow-xl shadow-black/15'
+      case 'borde':
+        return 'rounded-2xl border-[1.5px] border-[var(--card-border)] bg-[var(--surface)]'
+      default:
+        return 'rounded-3xl border border-[var(--card-border)] bg-[var(--surface)]'
+    }
+  })()
   const ink = plana ? 'text-[var(--text)]' : 'text-[var(--card-text)]'
   const soft = plana ? 'text-[var(--muted)]' : 'text-[var(--card-muted)]'
   const layout = theme.layout

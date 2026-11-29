@@ -253,7 +253,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
               {!advanced && <p className="mt-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Disponible en el plan Profesional o superior.</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <ColorField label="Color secundario" value={theme.secondary_color} onChange={(v) => set('secondary_color', v)} disabled={lock} />
+              <ColorField label="Color de la Card" value={theme.secondary_color} onChange={(v) => set('secondary_color', v)} disabled={lock} />
               <ColorField label="Color de botones" value={theme.button_color} onChange={(v) => set('button_color', v)} disabled={lock} />
               <Field label="Plantilla">
                 <Select value={theme.template} disabled={lock} onChange={(e) => set('template', e.target.value as Theme['template'])}>

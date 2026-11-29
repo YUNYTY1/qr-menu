@@ -110,6 +110,7 @@ export interface Product {
   unavailable_branch_ids?: string[]
 }
 
+export type CardStyle = 'redondeada' | 'plana' | 'sombra' | 'suave' | 'elevada' | 'borde'
 export type BgMode = 'plantilla' | 'color' | 'degradado' | 'textura'
 export type BgGradient = 'atardecer' | 'oceano' | 'menta' | 'rosa' | 'arena' | 'noche' | 'bosque' | 'vino' | 'uva'
 export type BgTexture = 'puntos' | 'lineas' | 'cuadricula' | 'papel'
@@ -121,7 +122,7 @@ export interface Theme {
   secondary_color: string
   button_color: string
   font: 'Inter' | 'Poppins' | 'Montserrat' | 'Playfair Display' | 'Lora'
-  card_style: 'redondeada' | 'plana' | 'sombra'
+  card_style: CardStyle
   layout: 'horizontal' | 'cuadricula' | 'compacta' | 'lista' | 'grande' | 'carrusel' | 'texto' | 'simple'
   bg_mode: BgMode
   bg_color: string

@@ -21,6 +21,8 @@ export interface PaymentOrder {
   amount: number
   provider: 'manual' | 'mercadopago'
   status: 'pending' | 'paid' | 'rejected' | 'cancelled'
+  /** 'renewal' = renovación de plan; 'upgrade' = mejora a un plan superior (mismo vencimiento) */
+  kind?: 'renewal' | 'upgrade'
   external_id: string | null
   proof_path: string | null
   note: string | null

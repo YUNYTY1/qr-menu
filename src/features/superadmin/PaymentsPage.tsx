@@ -11,6 +11,8 @@ import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, Pill, useToast } fr
 import { Field, Input, Textarea, Toggle } from '@/components/ui/Form'
 import { Modal } from '@/components/ui/Modal'
 
+const isUpgrade = (o: PaymentOrder) => o.kind === 'upgrade'
+
 export default function PaymentsPage() {
   const toast = useToast()
   const { data, loading, error, reload } = useData(async () => {
@@ -32,7 +34,11 @@ export default function PaymentsPage() {
 
   async function approve(o: PaymentOrder) {
     setBusy(o.id)
-    try { await unwrap(supabase.rpc('approve_payment_order', { p_order: o.id })); toast('Pago aprobado: plan activado'); reload() }
+    try {
+      await unwrap(supabase.rpc('approve_payment_order', { p_order: o.id }))
+      toast(isUpgrade(o) ? 'Mejora aprobada: plan actualizado' : 'Pago aprobado: plan activado')
+      reload()
+    }
     catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
   }
   async function reject() {
@@ -58,7 +64,10 @@ export default function PaymentsPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <Link to={`/superadmin/restaurants/${o.restaurant_id}`} className="font-semibold text-brand-700 hover:underline">{o.restaurants?.name}</Link>
-                      <p className="text-xs text-slate-500">{fmtDate(o.created_at)} · Plan {o.plans?.name} · {monthsLabel(o.months)}</p>
+                      <p className="text-xs text-slate-500">
+                        {fmtDate(o.created_at)} · {isUpgrade(o) ? `Mejora a Plan ${o.plans?.name}` : `Plan ${o.plans?.name} · ${monthsLabel(o.months)}`}
+                      </p>
+                      {isUpgrade(o) && <div className="mt-1.5"><Pill tone="amber">Mejora de plan</Pill></div>}
                     </div>
                     <p className="text-xl font-extrabold">{money('S/', Number(o.amount))}</p>
                   </div>
@@ -66,9 +75,14 @@ export default function PaymentsPage() {
                     ? <button onClick={() => setZoom(data.urls[o.id])} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50"><img src={data.urls[o.id]!} alt="Comprobante" className="max-h-56 w-full object-contain" /></button>
                     : <p className="text-sm text-red-600">No se pudo cargar el comprobante.</p>}
                   {o.note && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">“{o.note}”</p>}
+                  {isUpgrade(o) && (
+                    <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                      Al aprobar, el plan cambia a {o.plans?.name} y la fecha de vencimiento se mantiene igual.
+                    </p>
+                  )}
                   <p className="text-xs text-slate-500">Verifica en tu Yape/banco que llegaron exactamente {money('S/', Number(o.amount))} antes de aprobar.</p>
                   <div className="flex gap-2">
-                    <Button loading={busy === o.id} onClick={() => approve(o)}>Aprobar y activar</Button>
+                    <Button loading={busy === o.id} onClick={() => approve(o)}>{isUpgrade(o) ? 'Aprobar y mejorar plan' : 'Aprobar y activar'}</Button>
                     <Button variant="secondary" disabled={busy === o.id} onClick={() => { setRejecting(o); setReason('') }}>Rechazar</Button>
                   </div>
                 </Card>
@@ -83,7 +97,7 @@ export default function PaymentsPage() {
                 <div className="divide-y divide-slate-100">
                   {data.history.map((o) => (
                     <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
-                      <span><strong>{o.restaurants?.name}</strong> · {o.plans?.name} · {monthsLabel(o.months)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Manual'}<span className="ml-2 text-xs text-slate-400">{fmtDate(o.created_at)}</span></span>
+                      <span><strong>{o.restaurants?.name}</strong> · {o.plans?.name} · {isUpgrade(o) ? 'Mejora de plan' : monthsLabel(o.months)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Manual'}<span className="ml-2 text-xs text-slate-400">{fmtDate(o.created_at)}</span></span>
                       <span className="flex items-center gap-3"><strong>{money('S/', Number(o.amount))}</strong>
                         <Pill tone={o.status === 'paid' ? 'green' : o.status === 'rejected' ? 'red' : 'slate'}>{{ paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado', pending: 'Pendiente' }[o.status]}</Pill></span>
                     </div>
