@@ -46,10 +46,12 @@ export default function PlansPage() {
       <div className="grid gap-4 md:grid-cols-3">
         {data?.map((p) => (
           <Card key={p.id} className="flex flex-col">
-            <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{p.name}</h2>{!p.is_active && <Pill tone="amber">Inactivo</Pill>}</div>
-            <p className="mt-1 text-2xl font-bold text-brand-700">S/ {Number(p.price).toFixed(2)}<span className="text-sm font-normal text-slate-500"> /mes</span></p>
-            <p className="text-xs text-slate-500">Configuración: S/ {Number(p.setup_fee).toFixed(2)}</p>
-            <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-600">
+            <div className="flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900 [.panel-dark_&]:text-white">{p.name}</h2>{!p.is_active && <Pill tone="amber">Inactivo</Pill>}</div>
+            <p className="mt-1 text-2xl font-bold text-brand-700 [.panel-dark_&]:text-orange-400">
+              S/ {Number(p.price).toFixed(2)}<span className="text-sm font-normal text-slate-500 [.panel-dark_&]:text-slate-400"> /mes</span>
+            </p>
+            <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">Configuración: S/ {Number(p.setup_fee).toFixed(2)}</p>
+            <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-600 [.panel-dark_&]:text-slate-300">
               <li>Productos: <strong>{lim(p.limits.max_products)}</strong></li>
               <li>Sucursales: <strong>{lim(p.limits.max_branches)}</strong></li>
               <li>{p.limits.advanced_theme ? '✓' : '✗'} Personalización avanzada</li>
@@ -72,14 +74,14 @@ export default function PlansPage() {
             <Field label="Máx. productos" hint="-1 = ilimitados"><Input type="number" min={-1} value={form.limits.max_products} onChange={(e) => setL('max_products', Number(e.target.value))} /></Field>
             <Field label="Máx. sucursales" hint="-1 = ilimitadas"><Input type="number" min={-1} value={form.limits.max_branches} onChange={(e) => setL('max_branches', Number(e.target.value))} /></Field>
           </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Toggle checked={form.limits.advanced_theme} onChange={(v) => setL('advanced_theme', v)} label="Personalización avanzada" />
             <Toggle checked={form.limits.promotions} onChange={(v) => setL('promotions', v)} label="Promociones" />
             <Toggle checked={form.limits.stats} onChange={(v) => setL('stats', v)} label="Estadísticas" />
             <Toggle checked={form.limits.branch_stats} onChange={(v) => setL('branch_stats', v)} label="Estadísticas por sucursal" />
             <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Plan activo (asignable)" />
           </div>
-          {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+          {err && <p role="alert" className="text-sm text-red-600 [.panel-dark_&]:text-rose-400">{err}</p>}
         </>}
       </Modal>
     </div>

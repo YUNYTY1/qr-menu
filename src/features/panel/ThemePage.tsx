@@ -13,9 +13,11 @@ import { Card, ErrorBox, PageHeader, PageLoader, useToast } from '@/components/u
 import { ColorField, Field, Select } from '@/components/ui/Form'
 import ImageUpload from '@/components/ui/ImageUpload'
 import MenuView from '@/features/public-menu/MenuView'
+import { MENU_EFFECT_OPTIONS, type MenuEffect } from '@/features/public-menu/MenuEffects'
 import { useRestaurant } from './RestaurantContext'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
+type ThemeWithEffect = Theme & { menu_effect?: MenuEffect | null }
 
 /** Dibujo esquemático de cada distribución, para elegirla a simple vista (conserva su propio preview). */
 function LayoutThumb({ id }: { id: Theme['layout'] }) {
@@ -114,13 +116,19 @@ export default function ThemePage() {
   const { data, loading, error, reload } = useData(async () => {
     const id = restaurant.id
     const [theme, categories, products, promotions, branches] = await Promise.all([
-      unwrap<Theme | null>(supabase.from('restaurant_themes').select('*').eq('restaurant_id', id).maybeSingle()),
+      unwrap<ThemeWithEffect | null>(supabase.from('restaurant_themes').select('*').eq('restaurant_id', id).maybeSingle()),
       unwrap<Category[]>(supabase.from('categories').select('*').eq('restaurant_id', id).eq('is_visible', true).order('sort_order')),
       unwrap<Product[]>(supabase.from('products').select('*').eq('restaurant_id', id).eq('is_published', true).order('sort_order')),
       unwrap<Promotion[]>(supabase.from('promotions').select('*').eq('restaurant_id', id).eq('is_active', true)),
       unwrap<Branch[]>(supabase.from('branches').select('*').eq('restaurant_id', id).eq('is_active', true)),
     ])
-    return { theme: { ...DEFAULT_THEME, ...(theme ?? {}) } as Theme, categories, products, promotions, branches }
+    return {
+      theme: { menu_effect: 'none', ...DEFAULT_THEME, ...(theme ?? {}) } as ThemeWithEffect,
+      categories,
+      products,
+      promotions,
+      branches,
+    }
   }, [restaurant.id])
 
   if (loading && !data) return <PageLoader />
@@ -142,22 +150,22 @@ export default function ThemePage() {
 }
 
 function Editor({ data, canWrite, advanced, onSaved }: {
-  data: { theme: Theme; categories: Category[]; products: Product[]; promotions: Promotion[]; branches: Branch[] }
+  data: { theme: ThemeWithEffect; categories: Category[]; products: Product[]; promotions: Promotion[]; branches: Branch[] }
   canWrite: boolean; advanced: boolean; onSaved: () => void
 }) {
   const { restaurant, setHasUnsavedChanges } = useRestaurant()
   const toast = useToast()
 
-  const [savedTheme, setSavedTheme] = useState<Theme>(data.theme)
+  const [savedTheme, setSavedTheme] = useState<ThemeWithEffect>(data.theme)
   const [savedLogo, setSavedLogo] = useState(restaurant.logo_url)
   const [savedCover, setSavedCover] = useState(restaurant.cover_url)
 
-  const [theme, setTheme] = useState<Theme>(data.theme)
+  const [theme, setTheme] = useState<ThemeWithEffect>(data.theme)
   const [logo, setLogo] = useState(restaurant.logo_url)
   const [cover, setCover] = useState(restaurant.cover_url)
   const [busy, setBusy] = useState(false)
 
-  const set = <K extends keyof Theme>(k: K, v: Theme[K]) => setTheme((t) => ({ ...t, [k]: v }))
+  const set = <K extends keyof ThemeWithEffect>(k: K, v: ThemeWithEffect[K]) => setTheme((t) => ({ ...t, [k]: v }))
   const lock = !canWrite || !advanced
 
   const isDirty = useMemo(() => {
@@ -281,6 +289,17 @@ function Editor({ data, canWrite, advanced, onSaved }: {
                   {CARD_STYLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </Select>
               </Field>
+              <Field label="Efecto en la carta" hint="Caída de hojas, burbujas, gotas o destellos">
+                <Select
+                  value={theme.menu_effect ?? 'none'}
+                  disabled={lock}
+                  onChange={(e) => set('menu_effect', e.target.value as MenuEffect)}
+                >
+                  {MENU_EFFECT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                  ))}
+                </Select>
+              </Field>
 
               <div className="sm:col-span-2">
                 <p className="mb-1.5 text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-300">Distribución de productos</p>
@@ -360,11 +379,11 @@ function Editor({ data, canWrite, advanced, onSaved }: {
           </Card>
         </div>
 
-        {/* Vista previa en celular: mantiene intacta la representación del menú del cliente */}
+        {/* Vista previa en celular */}
         <div className="lg:sticky lg:top-6 lg:self-start">
           <p className="mb-2 text-sm font-medium text-slate-600 [.panel-dark_&]:text-slate-300">Vista previa</p>
           <div className="mx-auto h-[600px] w-full max-w-[340px] overflow-hidden rounded-[2rem] border-[8px] border-slate-900 bg-white shadow-2xl [.panel-dark_&]:border-slate-700">
-            <div className="h-full overflow-y-auto">
+            <div className="relative h-full overflow-y-auto">
               <MenuView data={preview} slug={restaurant.slug} preview />
             </div>
           </div>

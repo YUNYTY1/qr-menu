@@ -58,24 +58,33 @@ export default function RestaurantsPage() {
       {rows.length > 0 && (
         <Card className="overflow-x-auto !p-0">
           <table className="w-full text-sm">
-            <thead><tr className="border-b bg-slate-50 text-left text-xs uppercase text-slate-500">
-              <th className="px-4 py-3">Restaurante</th><th>Plan</th><th>Estado</th><th>Vence</th><th></th></tr></thead>
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase text-slate-500 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-400">
+                <th className="px-4 py-3">Restaurante</th>
+                <th>Plan</th>
+                <th>Estado</th>
+                <th>Vence</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody>
               {rows.map((r) => {
                 const sub = one<any>(r.subscriptions)
                 const plan = one<any>(sub?.plans)
                 return (
-                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50 [.panel-dark_&]:border-slate-800/80 [.panel-dark_&]:hover:bg-slate-800/50">
                     <td className="px-4 py-3">
-                      <Link to={`/superadmin/restaurants/${r.id}`} className="font-semibold text-slate-900 hover:text-brand-700">{r.name}</Link>
-                      <p className="text-xs text-slate-500">{r.slug}</p>
+                      <Link to={`/superadmin/restaurants/${r.id}`} className="font-semibold text-slate-900 hover:text-brand-700 [.panel-dark_&]:text-white [.panel-dark_&]:hover:text-orange-400">
+                        {r.name}
+                      </Link>
+                      <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{r.slug}</p>
                     </td>
-                    <td>{plan?.name ?? '—'}</td>
+                    <td className="text-slate-700 [.panel-dark_&]:text-slate-300">{plan?.name ?? '—'}</td>
                     <td><Badge status={effStatus(sub)} /></td>
-                    <td>{fmtDate(sub?.end_date)}</td>
+                    <td className="text-slate-700 [.panel-dark_&]:text-slate-300">{fmtDate(sub?.end_date)}</td>
                     <td className="space-x-3 pr-4 text-right">
-                      <Link to={`/panel/${r.id}`} className="text-xs font-semibold text-brand-700 hover:underline">Configurar menú</Link>
-                      <a href={publicUrl(r.slug)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-slate-500 hover:underline">Ver ↗</a>
+                      <Link to={`/panel/${r.id}`} className="text-xs font-semibold text-brand-700 hover:underline [.panel-dark_&]:text-orange-400">Configurar menú</Link>
+                      <a href={publicUrl(r.slug)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-slate-500 hover:underline [.panel-dark_&]:text-slate-400">Ver ↗</a>
                     </td>
                   </tr>
                 )
@@ -103,7 +112,7 @@ export default function RestaurantsPage() {
           <Field label="Teléfono (opcional)"><Input value={f.phone} inputMode="tel" onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         </div>
         <Field label="Dirección (opcional)"><Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-        {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+        {err && <p role="alert" className="text-sm text-red-600 [.panel-dark_&]:text-rose-400">{err}</p>}
       </Modal>
     </div>
   )

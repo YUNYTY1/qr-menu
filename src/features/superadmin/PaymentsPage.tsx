@@ -63,37 +63,43 @@ export default function PaymentsPage() {
       {data && (
         <>
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Por confirmar ({data.pending.length})</h2>
+            <h2 className="mb-3 text-lg font-semibold text-slate-900 [.panel-dark_&]:text-white">Por confirmar ({data.pending.length})</h2>
             {data.pending.length === 0 && <EmptyState title="No hay pagos por confirmar" hint="Cuando un cliente suba un comprobante aparecerá aquí." />}
             <div className="grid gap-4 md:grid-cols-2">
               {data.pending.map((o) => (
                 <Card key={o.id} className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <Link to={`/superadmin/restaurants/${o.restaurant_id}`} className="font-semibold text-brand-700 hover:underline">{o.restaurants?.name}</Link>
-                      <p className="text-xs text-slate-500">
+                      <Link to={`/superadmin/restaurants/${o.restaurant_id}`} className="font-semibold text-brand-700 hover:underline [.panel-dark_&]:text-orange-400">
+                        {o.restaurants?.name}
+                      </Link>
+                      <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
                         {fmtDate(o.created_at)} · {isMenuSetup(o) ? 'Servicio adicional' : isUpgrade(o) ? `Mejora a Plan ${o.plans?.name}` : `Plan ${o.plans?.name} · ${monthsLabel(o.months)}`}
                       </p>
                       {isUpgrade(o) && <div className="mt-1.5"><Pill tone="amber">Mejora de plan</Pill></div>}
                       {isMenuSetup(o) && <div className="mt-1.5"><Pill tone="green">Configuración de carta</Pill></div>}
                     </div>
-                    <p className="text-xl font-extrabold">{money('S/', Number(o.amount))}</p>
+                    <p className="text-xl font-extrabold text-slate-900 [.panel-dark_&]:text-white">{money('S/', Number(o.amount))}</p>
                   </div>
                   {data.urls[o.id]
-                    ? <button onClick={() => setZoom(data.urls[o.id])} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50"><img src={data.urls[o.id]!} alt="Comprobante" className="max-h-56 w-full object-contain" /></button>
-                    : <p className="text-sm text-red-600">No se pudo cargar el comprobante.</p>}
-                  {o.note && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">“{o.note}”</p>}
+                    ? (
+                      <button onClick={() => setZoom(data.urls[o.id])} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
+                        <img src={data.urls[o.id]!} alt="Comprobante" className="max-h-56 w-full object-contain" />
+                      </button>
+                    )
+                    : <p className="text-sm text-red-600 [.panel-dark_&]:text-rose-400">No se pudo cargar el comprobante.</p>}
+                  {o.note && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-300">“{o.note}”</p>}
                   {isUpgrade(o) && (
-                    <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                    <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 [.panel-dark_&]:bg-amber-950/50 [.panel-dark_&]:text-amber-200">
                       Al aprobar, el plan cambia a {o.plans?.name} y la fecha de vencimiento se mantiene igual.
                     </p>
                   )}
                   {isMenuSetup(o) && (
-                    <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900">
+                    <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900 [.panel-dark_&]:bg-emerald-950/50 [.panel-dark_&]:text-emerald-200">
                       Al aprobar, se registra como ingreso de configuración. El plan y la fecha de vencimiento no cambian.
                     </p>
                   )}
-                  <p className="text-xs text-slate-500">Verifica en tu Yape/banco que llegaron exactamente {money('S/', Number(o.amount))} antes de aprobar.</p>
+                  <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">Verifica en tu Yape/banco que llegaron exactamente {money('S/', Number(o.amount))} antes de aprobar.</p>
                   <div className="flex gap-2">
                     <Button loading={busy === o.id} onClick={() => approve(o)}>
                       {isMenuSetup(o) ? 'Aprobar configuración' : isUpgrade(o) ? 'Aprobar y mejorar plan' : 'Aprobar y activar'}
@@ -106,22 +112,24 @@ export default function PaymentsPage() {
           </section>
 
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Historial reciente</h2>
+            <h2 className="mb-3 text-lg font-semibold text-slate-900 [.panel-dark_&]:text-white">Historial reciente</h2>
             <Card className="!p-0">
-              {data.history.length === 0 ? <p className="p-5 text-sm text-slate-500">Sin movimientos.</p> : (
-                <div className="divide-y divide-slate-100">
+              {data.history.length === 0 ? <p className="p-5 text-sm text-slate-500 [.panel-dark_&]:text-slate-400">Sin movimientos.</p> : (
+                <div className="divide-y divide-slate-100 [.panel-dark_&]:divide-slate-800">
                   {data.history.map((o) => (
-                    <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                    <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm text-slate-700 [.panel-dark_&]:text-slate-200">
                       <span>
-                        <strong>{o.restaurants?.name}</strong>
+                        <strong className="text-slate-900 [.panel-dark_&]:text-white">{o.restaurants?.name}</strong>
                         {isMenuSetup(o)
                           ? ' · Configuración de carta'
                           : ` · ${o.plans?.name} · ${isUpgrade(o) ? 'Mejora de plan' : monthsLabel(o.months)}`}
                         {' · '}{o.provider === 'mercadopago' ? 'Tarjeta' : 'Manual'}
                         <span className="ml-2 text-xs text-slate-400">{fmtDate(o.created_at)}</span>
                       </span>
-                      <span className="flex items-center gap-3"><strong>{money('S/', Number(o.amount))}</strong>
-                        <Pill tone={o.status === 'paid' ? 'green' : o.status === 'rejected' ? 'red' : 'slate'}>{{ paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado', pending: 'Pendiente' }[o.status]}</Pill></span>
+                      <span className="flex items-center gap-3">
+                        <strong className="text-slate-900 [.panel-dark_&]:text-white">{money('S/', Number(o.amount))}</strong>
+                        <Pill tone={o.status === 'paid' ? 'green' : o.status === 'rejected' ? 'red' : 'slate'}>{{ paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado', pending: 'Pendiente' }[o.status]}</Pill>
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -172,7 +180,7 @@ function SettingsForm({ initial, onSaved }: { initial: BillingSettings; onSaved:
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold">Cómo cobras</h2>
+      <h2 className="mb-3 text-lg font-semibold text-slate-900 [.panel-dark_&]:text-white">Cómo cobras</h2>
       <Card className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Días de prueba gratis" hint="Para clientes que se registran solos (0 = sin prueba)"><Input type="number" min={0} max={60} value={f.trial_days} onChange={set('trial_days')} /></Field>

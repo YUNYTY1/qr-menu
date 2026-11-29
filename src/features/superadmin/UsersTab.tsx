@@ -43,17 +43,25 @@ export default function UsersTab({ restaurantId }: { restaurantId: string }) {
   return (
     <Card className="space-y-4">
       <div className="flex items-center justify-between">
-        <div><h2 className="font-semibold">Accesos del restaurante</h2><p className="text-xs text-slate-500">Cada restaurante solo ve sus propios datos.</p></div>
+        <div>
+          <h2 className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Accesos del restaurante</h2>
+          <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">Cada restaurante solo ve sus propios datos.</p>
+        </div>
         <Button size="sm" onClick={() => { setErr(null); setF({ full_name: '', email: '', password: '' }); setOpen(true) }}><Icon name="plus" className="h-4 w-4" /> Crear acceso</Button>
       </div>
       {loading && <PageLoader />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && data.length === 0 && <EmptyState title="Sin accesos" hint="Crea usuario y contraseña para que el cliente administre su menú." />}
-      <div className="divide-y divide-slate-100">
+      <div className="divide-y divide-slate-100 [.panel-dark_&]:divide-slate-800">
         {data?.map((r) => (
           <div key={r.user_id} className="flex items-center gap-3 py-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Icon name="users" className="h-5 w-5" /></div>
-            <div className="min-w-0 flex-1"><p className="truncate font-medium">{prof(r)?.full_name || prof(r)?.email}</p><p className="truncate text-xs text-slate-500">{prof(r)?.email}</p></div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-400">
+              <Icon name="users" className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium text-slate-900 [.panel-dark_&]:text-white">{prof(r)?.full_name || prof(r)?.email}</p>
+              <p className="truncate text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{prof(r)?.email}</p>
+            </div>
             <IconButton label="Quitar acceso" onClick={() => setDel(r)}><Icon name="trash" /></IconButton>
           </div>
         ))}
@@ -63,9 +71,9 @@ export default function UsersTab({ restaurantId }: { restaurantId: string }) {
         <Field label="Nombre (opcional)"><Input value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
         <Field label="Correo"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <Field label="Contraseña inicial" hint="Mínimo 8 caracteres. El cliente puede cambiarla con “Olvidé mi contraseña”."><Input type="text" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-        {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+        {err && <p role="alert" className="text-sm text-red-600 [.panel-dark_&]:text-rose-400">{err}</p>}
       </Modal>
-            <ConfirmDialog open={!!del} title="Quitar acceso" confirmLabel="Quitar" message={del ? `${prof(del)?.email ?? ''} dejará de poder entrar a este restaurante. La cuenta no se elimina.` : ''}
+      <ConfirmDialog open={!!del} title="Quitar acceso" confirmLabel="Quitar" message={del ? `${prof(del)?.email ?? ''} dejará de poder entrar a este restaurante. La cuenta no se elimina.` : ''}
         onCancel={() => setDel(null)}
         onConfirm={async () => { try { await unwrap(supabase.from('restaurant_users').delete().eq('restaurant_id', restaurantId).eq('user_id', del!.user_id)); toast('Acceso removido'); reload() } catch (e) { toast(errMsg(e), 'error') } setDel(null) }} />
     </Card>

@@ -13,6 +13,7 @@ import { CartSheet } from './CartSheet'
 import { InfoSheet, ProductSheet, PromotionSheet } from './MenuSheets'
 import { FAV, Ico, isProductAvailable, norm, SOCIALS, socialUrl } from './menuHelpers'
 import { ProductCard } from './ProductCard'
+import { MenuEffects, type MenuEffect } from './MenuEffects'
 
 interface Props { data: PublicMenuData; slug: string; preview?: boolean }
 
@@ -20,11 +21,14 @@ interface Props { data: PublicMenuData; slug: string; preview?: boolean }
 export default function MenuView({ data, slug, preview = false }: Props) {
   useEffect(() => { loadFont(data.theme.font) }, [data.theme.font])
   const vars = useMemo(() => themeVars(data.theme), [data.theme])
+  const effect = (data.theme as { menu_effect?: MenuEffect | null }).menu_effect
+
   return (
     <CartProvider storageKey={preview ? undefined : `underty-cart-${slug}`}>
       {/* En escritorio el menú se muestra como una tarjeta centrada sobre un fondo neutro; en celular ocupa todo el ancho */}
-      <div className={preview ? 'min-h-full' : 'min-h-full sm:min-h-screen sm:bg-stone-200 sm:px-4 sm:py-6'}>
-        <div style={vars} className={`min-h-full text-[var(--text)] ${preview ? '' : 'mx-auto sm:min-h-0 sm:max-w-3xl sm:overflow-clip sm:rounded-[2rem] sm:shadow-2xl'}`}>
+      <div className={preview ? 'relative min-h-full' : 'relative min-h-full sm:min-h-screen sm:bg-stone-200 sm:px-4 sm:py-6'}>
+        <div style={vars} className={`relative min-h-full text-[var(--text)] ${preview ? '' : 'mx-auto sm:min-h-0 sm:max-w-3xl sm:overflow-clip sm:rounded-[2rem] sm:shadow-2xl'}`}>
+          <MenuEffects effect={effect} />
           <Inner data={data} slug={slug} preview={preview} />
         </div>
       </div>
@@ -64,7 +68,6 @@ function Inner({ data, slug, preview }: Props) {
     } catch { return [] }
   })
   const cur = r.currency || 'S/'
-  // En la vista previa del panel (celular simulado) no se usan clases responsivas
   const rs = (base: string, wide: string) => (preview ? base : `${base} ${wide}`)
 
   useEffect(() => { if (!preview) cart.sync(products, promotions) }, [products, promotions]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,7 +90,6 @@ function Inner({ data, slug, preview }: Props) {
   }, [])
   const openNow = isOpenNow(r.schedule, r.timezone, now)
   const subtitle = [r.cuisine, r.city].filter(Boolean).join(' · ')
-  // Solo se bloquea cuando hay horario configurado y está cerrado (null = sin horario → no bloquea)
   const closed = openNow === false
   function notifyClosed() { setClosedToast(true) }
   useEffect(() => {
@@ -100,7 +102,6 @@ function Inner({ data, slug, preview }: Props) {
   const branch: Branch | undefined = visibleBranches.find((b) => b.id === branchId) ?? visibleBranches[0]
   const contact = branch?.whatsapp || r.whatsapp
   const address = branch?.address || r.address
-  // Ubicación exacta de la sucursal elegida; si la sucursal tiene dirección propia pero no pin, se busca por su dirección
   const mapLocation = branch?.map_location || (branch?.address ? null : r.map_location)
   const mapsHref = mapsUrlFor(mapLocation, address, r.city)
 
@@ -136,7 +137,6 @@ function Inner({ data, slug, preview }: Props) {
     if (searchOpen) { setSearchOpen(false); setQuery('') } else setSearchOpen(true)
   }
 
-  // Contenedor de los productos según la distribución elegida en Apariencia
   const gridCls = (() => {
     switch (theme.layout) {
       case 'lista': return 'flex flex-col gap-3'
@@ -146,7 +146,7 @@ function Inner({ data, slug, preview }: Props) {
       case 'simple': return 'grid grid-cols-2 gap-4'
       case 'carrusel': return 'no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 pt-1 pr-1'
       case 'grande': return `grid grid-cols-1 gap-5 ${preview ? '' : 'md:grid-cols-2'}`
-      default: return `grid grid-cols-1 gap-4 ${preview ? '' : 'md:grid-cols-2'}` // horizontal
+      default: return `grid grid-cols-1 gap-4 ${preview ? '' : 'md:grid-cols-2'}`
     }
   })()
 
@@ -178,7 +178,6 @@ function Inner({ data, slug, preview }: Props) {
         {/* Tarjeta del local */}
         <div className={`relative mx-auto max-w-4xl px-4 ${rs('-mt-8', 'sm:-mt-12')}`}>
           <div className="rounded-3xl bg-[var(--info-card-bg)] p-4 text-[var(--info-card-text)] shadow-xl">
-            {/* Cabecera: logo + nombre + estado */}
             <div className="flex items-center gap-3.5">
               <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--secondary)] text-3xl font-bold text-[var(--primary)] ${rs('h-16 w-16', 'sm:h-24 sm:w-24')}`}
                 style={{ boxShadow: '0 12px 24px -12px var(--primary)' }}>
@@ -197,7 +196,6 @@ function Inner({ data, slug, preview }: Props) {
               </div>
             </div>
 
-            {/* Dirección y horario a todo el ancho de la card */}
             {(address || r.hours.length > 0) && (
               <div className="mt-3.5 space-y-1.5 text-sm text-[var(--info-card-muted)]">
                 {address && (
@@ -344,7 +342,7 @@ function Inner({ data, slug, preview }: Props) {
         )}
       </header>
 
-      {/* Promociones (carrusel continuo de banners solo imagen) */}
+      {/* Promociones */}
       {!q && promoBanners.length > 0 && (
         <section className="mx-auto mt-6 max-w-4xl px-4" aria-label="Promociones">
           {promoBanners.length === 1 ? (

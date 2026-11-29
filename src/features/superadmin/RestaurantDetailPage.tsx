@@ -26,17 +26,23 @@ export default function RestaurantDetailPage() {
   const { restaurant, sub } = data
   return (
     <div>
-      <Link to="/superadmin/restaurants" className="mb-3 inline-block text-sm text-slate-500 hover:text-slate-800">← Restaurantes</Link>
+      <Link to="/superadmin/restaurants" className="mb-3 inline-block text-sm text-slate-500 hover:text-slate-800 [.panel-dark_&]:text-slate-400 [.panel-dark_&]:hover:text-white">
+        ← Restaurantes
+      </Link>
       <PageHeader title={restaurant.name} subtitle={publicUrl(restaurant.slug)}
         actions={<>
           <Badge status={effStatus(sub)} />
           <Link to={`/panel/${restaurant.id}`} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Configurar menú</Link>
-          <a href={publicUrl(restaurant.slug)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Ver menú público ↗</a>
+          <a href={publicUrl(restaurant.slug)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-700">Ver menú público ↗</a>
         </>} />
-      <div className="mb-6 flex gap-1 border-b border-slate-200">
+      <div className="mb-6 flex gap-1 border-b border-slate-200 [.panel-dark_&]:border-slate-800">
         {TABS.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === k ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{label}</button>
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+              tab === k
+                ? 'border-brand-600 text-brand-700 [.panel-dark_&]:border-orange-500 [.panel-dark_&]:text-orange-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800 [.panel-dark_&]:text-slate-400 [.panel-dark_&]:hover:text-slate-200'
+            }`}>{label}</button>
         ))}
       </div>
       <div className="max-w-3xl">

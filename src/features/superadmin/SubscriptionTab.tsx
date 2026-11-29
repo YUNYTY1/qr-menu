@@ -70,9 +70,12 @@ export default function SubscriptionTab({ restaurantId, onChanged }: { restauran
     <div className="space-y-5">
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs uppercase text-slate-500">Estado actual</p>
-          <div className="mt-1 flex items-center gap-2"><Badge status={eff} /><span className="text-sm text-slate-600">{plan?.name} · vence {fmtDate(sub.end_date)}</span></div>
-          {eff !== sub.status && <p className="mt-1 text-xs text-red-600">La fecha de vencimiento ya pasó. Renueva para reactivar.</p>}
+          <p className="text-xs uppercase text-slate-500 [.panel-dark_&]:text-slate-400">Estado actual</p>
+          <div className="mt-1 flex items-center gap-2">
+            <Badge status={eff} />
+            <span className="text-sm text-slate-600 [.panel-dark_&]:text-slate-300">{plan?.name} · vence {fmtDate(sub.end_date)}</span>
+          </div>
+          {eff !== sub.status && <p className="mt-1 text-xs text-red-600 [.panel-dark_&]:text-rose-400">La fecha de vencimiento ya pasó. Renueva para reactivar.</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {(eff === 'suspendido' || eff === 'cancelado') && <Button size="sm" loading={busy === 'status'} onClick={() => setStatus('activo')}>Reactivar</Button>}
@@ -84,8 +87,8 @@ export default function SubscriptionTab({ restaurantId, onChanged }: { restauran
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="font-semibold">Renovar suscripción</h2>
-        <p className="text-xs text-slate-500">Extiende el vencimiento desde hoy (o desde la fecha actual si aún está vigente), la deja activa y registra el pago.</p>
+        <h2 className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Renovar suscripción</h2>
+        <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">Extiende el vencimiento desde hoy (o desde la fecha actual si aún está vigente), la deja activa y registra el pago.</p>
         <div className="grid gap-4 sm:grid-cols-4">
           <Field label="Meses"><Input type="number" min={1} max={36} value={renew.months} onChange={(e) => setRenew({ ...renew, months: e.target.value })} /></Field>
           <Field label="Monto (S/)"><Input inputMode="decimal" value={renew.amount} placeholder={plan ? String(plan.price) : ''} onChange={(e) => setRenew({ ...renew, amount: e.target.value })} /></Field>
@@ -96,7 +99,7 @@ export default function SubscriptionTab({ restaurantId, onChanged }: { restauran
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="font-semibold">Plan y fechas</h2>
+        <h2 className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Plan y fechas</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Plan"><Select value={form.plan_id} onChange={(e) => setForm({ ...form, plan_id: e.target.value })}>{plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
           <Field label="Estado"><Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as SubStatus })}>{(Object.keys(STATUS_LABEL) as SubStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</Select></Field>
@@ -108,7 +111,7 @@ export default function SubscriptionTab({ restaurantId, onChanged }: { restauran
       </Card>
 
       <Card className="space-y-4">
-        <h2 className="font-semibold">Registrar pago</h2>
+        <h2 className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Registrar pago</h2>
         <div className="grid gap-4 sm:grid-cols-5">
           <Field label="Monto (S/)"><Input inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></Field>
           <Field label="Tipo"><Select value={pay.type} onChange={(e) => setPay({ ...pay, type: e.target.value })}><option value="configuracion">Configuración</option><option value="mensualidad">Mensualidad</option><option value="otro">Otro</option></Select></Field>
@@ -120,10 +123,26 @@ export default function SubscriptionTab({ restaurantId, onChanged }: { restauran
         <div className="overflow-x-auto">
           {payments.length === 0 ? <EmptyState title="Sin pagos registrados" /> : (
             <table className="w-full text-sm">
-              <thead><tr className="border-b text-left text-xs uppercase text-slate-500"><th className="py-2">Fecha</th><th>Tipo</th><th>Monto</th><th>Método</th><th>Nota</th></tr></thead>
-              <tbody>{payments.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100"><td className="py-2">{fmtDate(p.paid_at)}</td><td className="capitalize">{p.type}</td><td className="font-semibold">S/ {Number(p.amount).toFixed(2)}</td><td>{p.method ?? '—'}</td><td className="text-slate-500">{p.note ?? ''}</td></tr>
-              ))}</tbody>
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:text-slate-400">
+                  <th className="py-2">Fecha</th>
+                  <th>Tipo</th>
+                  <th>Monto</th>
+                  <th>Método</th>
+                  <th>Nota</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.id} className="border-b border-slate-100 [.panel-dark_&]:border-slate-800/80">
+                    <td className="py-2 text-slate-700 [.panel-dark_&]:text-slate-300">{fmtDate(p.paid_at)}</td>
+                    <td className="capitalize text-slate-700 [.panel-dark_&]:text-slate-300">{p.type}</td>
+                    <td className="font-semibold text-slate-900 [.panel-dark_&]:text-white">S/ {Number(p.amount).toFixed(2)}</td>
+                    <td className="text-slate-700 [.panel-dark_&]:text-slate-300">{p.method ?? '—'}</td>
+                    <td className="text-slate-500 [.panel-dark_&]:text-slate-400">{p.note ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
           )}
         </div>
