@@ -8,6 +8,10 @@ import { cleanPhone, googleMapsUrl, PAYMENT_LABELS, type DeliveryType, type Paym
 interface OrderRow {
   id: string
   order_number: number
+  /** Número de pedido del día (se reinicia cada día y por sucursal) */
+  daily_number?: number | null
+  /** Nombre de la sucursal donde se hizo el pedido */
+  branch?: string | null
   restaurant_id?: string
   customer_name: string
   customer_phone: string | null
@@ -93,7 +97,7 @@ export default function OrderTicketPage() {
         <div className="bg-stone-900 px-6 py-5 text-white">
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-orange-500 px-3 py-0.5 text-xs font-bold">
-              PEDIDO #{order.order_number}
+              PEDIDO #{order.daily_number ?? order.order_number}
             </span>
             <span className="text-xs text-stone-300">{dateStr}</span>
           </div>
@@ -102,6 +106,7 @@ export default function OrderTicketPage() {
 
         <div className="space-y-4 p-6">
           <div className="rounded-2xl bg-stone-50 p-4 text-sm space-y-1.5">
+            {order.branch && <p><span className="font-semibold">Sucursal:</span> {order.branch}</p>}
             <p><span className="font-semibold">Modalidad:</span> {order.delivery_type === 'delivery' ? 'Delivery' : 'Recojo en tienda'}</p>
             <p><span className="font-semibold">Cliente:</span> {order.customer_name}</p>
             {rawPhone && (

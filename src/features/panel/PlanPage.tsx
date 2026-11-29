@@ -43,6 +43,44 @@ function planFeatures(plan: Plan): string[] {
   return items
 }
 
+function StepTitle({ n, title, subtitle }: { n: number; title: string; subtitle?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white shadow-xs">
+        {n}
+      </span>
+      <div>
+        <h2 className="text-base font-bold text-slate-900">{title}</h2>
+        {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+      </div>
+    </div>
+  )
+}
+
+function CheckIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" className={className} aria-hidden="true">
+      <path fillRule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.25 7.25a1 1 0 01-1.414 0l-3.25-3.25a1 1 0 111.414-1.42l2.543 2.544 6.543-6.544a1 1 0 011.414 0z" clipRule="evenodd" />
+    </svg>
+  )
+}
+
+function SparklesIcon({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+    </svg>
+  )
+}
+
+function ArrowUpIcon({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18" />
+    </svg>
+  )
+}
+
 export default function PlanPage() {
   const { restaurant, reload: reloadCtx, isSuperadmin } = useRestaurant()
   const toast = useToast()
@@ -67,13 +105,18 @@ export default function PlanPage() {
   const [showManual, setShowManual] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
-  const [busy, setBusy] = useState<'mp' | 'manual' | 'upgrade' | null>(null)
+  const [busy, setBusy] = useState<'mp' | 'manual' | 'upgrade' | 'setup' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  // Mejora de plan (comprobante propio)
+
   const [showUpgrade, setShowUpgrade] = useState(false)
   const [upFile, setUpFile] = useState<File | null>(null)
   const [upNote, setUpNote] = useState('')
   const upFileRef = useRef<HTMLInputElement>(null)
+
+  const [showSetup, setShowSetup] = useState(false)
+  const [setupFile, setSetupFile] = useState<File | null>(null)
+  const [setupNote, setSetupNote] = useState('')
+  const setupFileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (data?.sub && !planId) setPlanId(data.sub.plan_id) }, [data, planId])
 
@@ -86,7 +129,6 @@ export default function PlanPage() {
   }, [pago]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!data?.sub) return
-    // Se recarga el panel cuando cambia el estado O el plan (por ejemplo, tras una mejora)
     const key = `${effStatus(data.sub)}|${data.sub.plan_id}`
     if (lastStatus.current && lastStatus.current !== key) reloadCtx()
     lastStatus.current = key
@@ -98,22 +140,26 @@ export default function PlanPage() {
   const status = effStatus(sub)
   const current = one<Plan>(sub?.plans as any)
   const chosen = plans.find((p) => p.id === planId) ?? plans[0]
+
+  const setupPrice = Number(settings.menu_setup_fee ?? MENU_SETUP_FEE)
   const baseTotal = chosen ? Math.round(Number(chosen.price) * months * 100) / 100 : 0
-  const setupFee = chosen && setupMenu ? MENU_SETUP_FEE : 0
+  const setupFee = chosen && setupMenu ? setupPrice : 0
   const total = Math.round((baseTotal + setupFee) * 100) / 100
+
   const days = sub?.end_date ? daysUntil(sub.end_date) : null
   const hasManual = !!(settings.yape_number || settings.bank_account)
   const contact = settings.contact_whatsapp ? cleanPhone(settings.contact_whatsapp) : null
   const gridCols = plans.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
 
-  // Mejora de plan: primer plan más caro que el actual (los planes vienen ordenados por precio)
   const upgradeTarget = current ? plans.find((p) => Number(p.price) > Number(current.price)) : undefined
   const upgradeCost =
     current && upgradeTarget ? Math.round((Number(upgradeTarget.price) - Number(current.price)) * 100) / 100 : 0
-  const pendingUpgrade = orders.some(
-    (o) => (o as { kind?: string }).kind === 'upgrade' && o.status === 'pending',
-  )
+  const pendingUpgrade = orders.some((o) => o.kind === 'upgrade' && o.status === 'pending')
   const canUpgrade = !!upgradeTarget && upgradeCost > 0 && status === 'activo' && !!sub?.end_date && !isSuperadmin
+
+  const pendingSetup = orders.some((o) => o.kind === 'menu_setup' && o.status === 'pending')
+  const latestPaidSetup = orders.find((o) => o.kind === 'menu_setup' && o.status === 'paid')
+  const canOrderSetup = (status === 'activo' || status === 'pendiente') && setupPrice > 0 && !isSuperadmin
 
   async function payMP() {
     if (!chosen) return
@@ -156,6 +202,23 @@ export default function PlanPage() {
     } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
   }
 
+  async function sendSetupProof() {
+    if (!setupFile) return toast('Sube la captura de tu pago (Yape, Plin o transferencia).', 'error')
+    setBusy('setup')
+    try {
+      const path = await uploadProof(restaurant.id, setupFile)
+      await unwrap(supabase.rpc('create_manual_setup_order', {
+        p_restaurant: restaurant.id,
+        p_proof_path: path,
+        p_note: setupNote.trim() || null,
+      }))
+      toast('Comprobante enviado. Te contactaremos para configurar tu carta apenas confirmemos el pago.')
+      setSetupFile(null); setSetupNote(''); setShowSetup(false)
+      if (setupFileRef.current) setupFileRef.current.value = ''
+      reload()
+    } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
+  }
+
   async function sendProof() {
     if (!chosen) return
     if (!file) return toast('Sube la captura de tu pago (Yape, Plin o transferencia).', 'error')
@@ -163,7 +226,7 @@ export default function PlanPage() {
     try {
       const path = await uploadProof(restaurant.id, file)
       const finalNote = [
-        setupMenu ? `Incluye configuración de carta (+${money('S/', MENU_SETUP_FEE)})` : null,
+        setupMenu ? `Incluye configuración de carta (+${money('S/', setupPrice)})` : null,
         note.trim() || null,
       ].filter(Boolean).join(' · ') || null
 
@@ -184,129 +247,324 @@ export default function PlanPage() {
   const orderTone = { pending: 'amber', paid: 'green', rejected: 'red', cancelled: 'slate' } as const
   const orderLabel = { pending: 'En revisión', paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado' } as const
 
+  const renderPaymentDetails = (
+  amount: number,
+  hint: string,
+  inputRef: React.RefObject<HTMLInputElement>,
+  onFile: (f: File | null) => void,
+  noteVal: string,
+  onNote: (v: string) => void,
+  placeholder: string,
+  isLoading: boolean,
+  onSubmit: () => void,
+) => (
+    <div className="mt-4 space-y-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+        <p className="text-sm font-medium text-slate-700">Transfiere o yapea el monto exacto:</p>
+        <span className="rounded-lg bg-brand-600 px-2.5 py-1 text-sm font-extrabold text-white">
+          {money('S/', amount)}
+        </span>
+      </div>
+
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {settings.yape_number && (
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">Yape / Plin</p>
+            <p className="mt-0.5 text-base font-bold text-slate-900">{settings.yape_number}</p>
+            {settings.yape_name && <p className="text-xs text-slate-500">{settings.yape_name}</p>}
+          </div>
+        )}
+        {settings.bank_account && (
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{settings.bank_name || 'Transferencia bancaria'}</p>
+            <p className="mt-0.5 text-sm font-bold text-slate-900">{settings.bank_account}</p>
+            {settings.bank_cci && <p className="text-xs text-slate-500">CCI: {settings.bank_cci}</p>}
+          </div>
+        )}
+      </div>
+
+      <p className="text-xs text-slate-500">{hint}</p>
+
+      <div className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-3.5">
+        <label className="block text-xs font-semibold text-slate-700">Captura del comprobante *</label>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+          className="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand-600 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-700"
+        />
+      </div>
+
+      <Field label="Nota adicional (opcional)">
+        <Textarea value={noteVal} maxLength={300} rows={2} onChange={(e) => onNote(e.target.value)} placeholder={placeholder} />
+      </Field>
+
+      <div className="flex justify-end">
+        <Button loading={isLoading} onClick={onSubmit}>Enviar comprobante</Button>
+      </div>
+    </div>
+  )
+
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader title="Mi plan" subtitle="Elige tu plan y renueva cuando quieras." />
+    <div className="max-w-4xl space-y-6 pb-10">
+      <PageHeader title="Mi plan" subtitle="Administra tu suscripción, solicita ayuda con tu carta o renueva cuando quieras." />
 
-      {pago === 'ok' && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">¡Gracias! Estamos confirmando tu pago con Mercado Pago. Tu plan se actualiza en unos segundos. Si no cambia en unos minutos, escríbenos.</p>}
-      {pago === 'pendiente' && <p className="rounded-xl bg-sky-50 p-4 text-sm text-sky-800">Tu pago está pendiente en Mercado Pago. Apenas se apruebe, tu plan se activará solo.</p>}
-      {pago === 'error' && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">El pago no se completó. Puedes intentarlo de nuevo o pagar por Yape.</p>}
+      {pago === 'ok' && <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">¡Gracias! Estamos confirmando tu pago con Mercado Pago. Tu plan se actualiza en unos segundos.</p>}
+      {pago === 'pendiente' && <p className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">Tu pago está pendiente en Mercado Pago. Apenas se apruebe, tu plan se activará solo.</p>}
+      {pago === 'error' && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">El pago no se completó. Puedes intentarlo de nuevo o pagar por Yape.</p>}
 
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Plan actual</p>
-          <p className="mt-1 text-xl font-bold">{current?.name ?? '—'} <Badge status={status} /></p>
-          <p className="mt-1 text-sm text-slate-500">
-            {sub?.end_date ? `${status === 'pendiente' ? 'La prueba termina' : 'Vence'} el ${fmtDate(sub.end_date)}${days !== null && days >= 0 ? ` (${days} día${days === 1 ? '' : 's'})` : ''}` : 'Sin fecha de vencimiento'}
-          </p>
+      {/* Resumen del plan actual */}
+      <Card className="relative overflow-hidden border-slate-200/90 bg-gradient-to-br from-white via-white to-slate-50/90 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Suscripción actual</span>
+              <Badge status={status} />
+            </div>
+            <div className="flex items-baseline gap-2.5">
+              <p className="text-2xl font-extrabold tracking-tight text-slate-900">{current?.name ?? 'Sin plan'}</p>
+              {current && (
+                <span className="text-sm font-semibold text-slate-500">
+                  · {money('S/', Number(current.price))}/mes
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-slate-600">
+              {sub?.end_date
+                ? `${status === 'pendiente' ? 'Tu período de prueba termina' : 'Vence'} el ${fmtDate(sub.end_date)}`
+                : 'Sin fecha de vencimiento'}
+            </p>
+          </div>
+
+          {days !== null && days >= 0 && (
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+              <div className="text-right">
+                <p className="text-2xl font-extrabold leading-none text-brand-600">{days}</p>
+                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {days === 1 ? 'día restante' : 'días restantes'}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
+
         {(status === 'vencido' || status === 'suspendido' || status === 'cancelado') && (
-          <p className="max-w-xs text-sm text-amber-700">Tu menú público no se muestra. Paga tu plan para reactivarlo; tus datos están guardados.</p>
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900">
+            Tu menú público está pausado temporalmente. Renueva tu plan abajo para reactivarlo; toda tu carta sigue guardada.
+          </div>
         )}
       </Card>
 
-      {canUpgrade && upgradeTarget && current && sub?.end_date && (
-        <Card className="border-brand-200 bg-brand-50/60">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Mejora tu plan ahora</p>
-              <p className="mt-1 text-lg font-bold text-slate-900">
-                Pasa a {upgradeTarget.name} por solo {money('S/', upgradeCost)}
-              </p>
-              <p className="mt-1 text-sm text-slate-600">
-                Es un pago único. Tu plan sigue venciendo el {fmtDate(sub.end_date)} y, cuando renueves,
-                pagarás el precio de {upgradeTarget.name}.
-              </p>
-              <p className="mt-2 text-xs text-slate-500">{planFeatures(upgradeTarget).join(' · ')}</p>
-            </div>
-            {pendingUpgrade ? (
-              <p className="max-w-[16rem] rounded-xl bg-sky-50 p-3 text-sm text-sky-800">
-                Tu mejora está en revisión. Te activaremos el plan apenas confirmemos tu pago.
-              </p>
-            ) : hasManual ? (
-              <Button onClick={() => setShowUpgrade((v) => !v)}>
-                📱 Mejorar por {money('S/', upgradeCost)}
-              </Button>
-            ) : (
-              <p className="max-w-[16rem] text-sm text-slate-600">
-                Para mejorar tu plan, escríbenos
-                {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''} y lo activamos.
-              </p>
-            )}
-          </div>
+      {/* Acciones rápidas: Mejora de plan + Servicio independiente de configurar carta */}
+      {(canUpgrade || canOrderSetup) && (
+        <div className={`grid gap-4 ${canUpgrade && canOrderSetup ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
+          {canUpgrade && upgradeTarget && current && sub?.end_date && (
+            <Card className="flex flex-col justify-between border-brand-200/90 bg-gradient-to-br from-brand-50/70 via-white to-white p-5">
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-xs">
+                      <ArrowUpIcon className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">Mejora inmediata</p>
+                      <h3 className="text-base font-bold text-slate-900">Sube a {upgradeTarget.name}</h3>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-extrabold text-brand-800">
+                    {money('S/', upgradeCost)}
+                  </span>
+                </div>
 
-          {showUpgrade && hasManual && !pendingUpgrade && (
-            <div className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold">Paga exactamente <span className="text-brand-700">{money('S/', upgradeCost)}</span> a:</p>
-              <ul className="space-y-1 text-sm text-slate-700">
-                {settings.yape_number && <li>📱 <strong>Yape / Plin:</strong> {settings.yape_number}{settings.yape_name ? ` (${settings.yape_name})` : ''}</li>}
-                {settings.bank_account && <li>🏦 <strong>{settings.bank_name || 'Banco'}:</strong> {settings.bank_account}{settings.bank_cci ? ` · CCI ${settings.bank_cci}` : ''}</li>}
-              </ul>
-              <p className="text-xs text-slate-500">Luego sube la captura del pago. Confirmamos y activamos tu mejora (normalmente en pocas horas).</p>
-              <input ref={upFileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setUpFile(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white" />
-              <Field label="Nota (opcional)"><Textarea value={upNote} maxLength={300} rows={2} onChange={(e) => setUpNote(e.target.value)} placeholder="Ej.: pagué desde el Yape de Juan" /></Field>
-              <Button loading={busy === 'upgrade'} onClick={sendUpgradeProof}>Enviar comprobante</Button>
-            </div>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  Pago único por la diferencia. Mantienes tu vencimiento del <strong className="font-semibold text-slate-800">{fmtDate(sub.end_date)}</strong> y accedes de inmediato a {planFeatures(upgradeTarget).slice(-2).join(' y ').toLowerCase()}.
+                </p>
+              </div>
+
+              <div className="mt-4 pt-2">
+                {pendingUpgrade ? (
+                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800">
+                    Tu solicitud de mejora está en revisión. Activaremos el plan apenas confirmemos tu pago.
+                  </p>
+                ) : hasManual ? (
+                  <Button className="w-full justify-center" onClick={() => setShowUpgrade((v) => !v)}>
+                    {showUpgrade ? 'Ocultar formulario' : `Mejorar a ${upgradeTarget.name} por ${money('S/', upgradeCost)}`}
+                  </Button>
+                ) : (
+                  <p className="text-xs text-slate-600">
+                    Para mejorar tu plan, escríbenos
+                    {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
+                  </p>
+                )}
+              </div>
+
+              {showUpgrade && hasManual && !pendingUpgrade &&
+                renderPaymentDetails(
+                  upgradeCost,
+                  'Sube la captura del pago. Confirmamos y activamos tu mejora normalmente en pocas horas.',
+                  upFileRef,
+                  setUpFile,
+                  upNote,
+                  setUpNote,
+                  'Ej.: pagué desde el Yape de Juan',
+                  busy === 'upgrade',
+                  sendUpgradeProof,
+                )}
+            </Card>
           )}
-        </Card>
+
+          {canOrderSetup && (
+            <Card className="flex flex-col justify-between border-slate-200/90 bg-gradient-to-br from-orange-50/40 via-white to-white p-5">
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-brand-400 shadow-xs">
+                      <SparklesIcon className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">Servicio adicional</p>
+                      <h3 className="text-base font-bold text-slate-900">Configuramos tu carta</h3>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white">
+                    {money('S/', setupPrice)}
+                  </span>
+                </div>
+
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  Subimos y ordenamos tus categorías, platos y precios por ti. Es un pago único independiente que <strong className="font-semibold text-slate-800">no modifica tu plan ni tu vencimiento</strong>.
+                </p>
+
+                {latestPaidSetup && !pendingSetup && (
+                  <p className="mt-2.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                    Pago confirmado el {fmtDate(latestPaidSetup.paid_at ?? latestPaidSetup.created_at)}. Nos pondremos en contacto contigo para dejar tu carta lista.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 pt-2">
+                {pendingSetup ? (
+                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800">
+                    Tu solicitud está en revisión. Apenas aprobemos el pago te contactaremos para armar tu carta.
+                  </p>
+                ) : hasManual ? (
+                  <Button
+                    variant="secondary"
+                    className="w-full justify-center border-slate-300 font-semibold hover:border-brand-500 hover:text-brand-700"
+                    onClick={() => setShowSetup((v) => !v)}
+                  >
+                    {showSetup ? 'Ocultar formulario' : `Solicitar configuración por ${money('S/', setupPrice)}`}
+                  </Button>
+                ) : (
+                  <p className="text-xs text-slate-600">
+                    Para pedir este servicio, escríbenos
+                    {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
+                  </p>
+                )}
+              </div>
+
+              {showSetup && hasManual && !pendingSetup &&
+                renderPaymentDetails(
+                  setupPrice,
+                  'Sube la captura del pago. Apenas lo confirmemos, te escribiremos para recibir tu carta y configurarla.',
+                  setupFileRef,
+                  setSetupFile,
+                  setupNote,
+                  setSetupNote,
+                  'Ej.: tengo mi carta en PDF o fotos por WhatsApp',
+                  busy === 'setup',
+                  sendSetupProof,
+                )}
+            </Card>
+          )}
+        </div>
       )}
 
-      {isSuperadmin && <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Estás viendo esto como Grupo Underty. Los pagos de clientes se aprueban desde “Pagos”.</p>}
+      {isSuperadmin && (
+        <p className="rounded-2xl border border-slate-200 bg-slate-100/80 p-3.5 text-sm text-slate-600">
+          Estás viendo este panel como Grupo Underty. Los comprobantes de clientes se aprueban desde “Pagos”.
+        </p>
+      )}
 
-      <Card className="space-y-5">
-        <h2 className="font-semibold">1. Elige tu plan</h2>
-        <div className={`grid gap-3 ${gridCols}`}>
-          {plans.map((p) => {
-            const selected = chosen?.id === p.id
-            const features = planFeatures(p)
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPlanId(p.id)}
-                className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
-                  selected
-                    ? 'border-brand-500 bg-brand-50/70 ring-2 ring-brand-200'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold text-slate-900">{p.name}</p>
-                    {current?.id === p.id && <Pill tone="green">Actual</Pill>}
+      {/* Bloque principal de renovación / contratación */}
+      <Card className="space-y-6 p-5 sm:p-6">
+        <div className="space-y-3">
+          <StepTitle n={1} title="Elige tu plan" subtitle="Selecciona el plan que mejor se adapte a tu local." />
+          <div className={`grid gap-3.5 ${gridCols}`}>
+            {plans.map((p) => {
+              const selected = chosen?.id === p.id
+              const isCurrent = current?.id === p.id
+              const features = planFeatures(p)
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPlanId(p.id)}
+                  className={`relative flex flex-col justify-between rounded-2xl border p-4 sm:p-5 text-left transition ${
+                    selected
+                      ? 'border-brand-500 bg-brand-50/40 ring-2 ring-brand-500/20 shadow-xs'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-base font-extrabold text-slate-900">{p.name}</p>
+                      {isCurrent && <Pill tone="green">Actual</Pill>}
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-1">
+                      <span className="text-3xl font-extrabold tracking-tight text-brand-600">
+                        S/ {Number(p.price).toFixed(0)}
+                      </span>
+                      <span className="text-xs font-medium text-slate-500">/ mes</span>
+                    </div>
+                    <ul className="mt-4 space-y-2 border-t border-slate-200/80 pt-3.5 text-xs text-slate-600">
+                      {features.map((feat) => (
+                        <li key={feat} className="flex items-center gap-2">
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+                            <CheckIcon className="h-3 w-3" />
+                          </span>
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="mt-1 text-xl font-extrabold text-brand-700">
-                    S/ {Number(p.price).toFixed(0)}
-                    <span className="text-xs font-medium text-slate-500"> /mes</span>
-                  </p>
-                  <ul className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-3 text-xs text-slate-600">
-                    {features.map((feat) => (
-                      <li key={feat} className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </button>
-            )
-          })}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
-        <h2 className="font-semibold">2. Elige el periodo</h2>
-        <div className="flex flex-wrap gap-2">
-          {MONTH_OPTIONS.map((m) => (
-            <button key={m} type="button" onClick={() => setMonths(m)}
-              className={`rounded-lg border px-4 py-2 text-sm font-semibold ${months === m ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{monthsLabel(m)}</button>
-          ))}
+        <div className="space-y-3 border-t border-slate-100 pt-5">
+          <StepTitle n={2} title="Elige el periodo" subtitle="Renueva por meses o asegura varios meses juntos." />
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+            {MONTH_OPTIONS.map((m) => {
+              const active = months === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMonths(m)}
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
+                    active
+                      ? 'border-brand-500 bg-brand-600 text-white shadow-2xs'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {monthsLabel(m)}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
-        <div className="space-y-2">
-          <h2 className="font-semibold">3. Adicional opcional</h2>
+        <div className="space-y-3 border-t border-slate-100 pt-5">
+          <StepTitle n={3} title="Adicional opcional" subtitle="Si quieres, nosotros subimos y ordenamos tus productos." />
           <label
-            className={`flex cursor-pointer items-start justify-between gap-4 rounded-xl border p-4 transition ${
-              setupMenu ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-200' : 'border-slate-200 hover:border-slate-300'
+            className={`flex cursor-pointer items-start justify-between gap-4 rounded-2xl border p-4 transition ${
+              setupMenu
+                ? 'border-brand-500 bg-brand-50/50 ring-2 ring-brand-500/20'
+                : 'border-slate-200 bg-white hover:border-slate-300'
             }`}
           >
             <div className="flex items-start gap-3">
@@ -317,64 +575,109 @@ export default function PlanPage() {
                 className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
               <div>
-                <p className="text-sm font-semibold text-slate-900">¿Quieres que configuremos tu carta?</p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Subimos y ordenamos tus productos, categorías y precios por ti. Si prefieres cargarla tú mismo, no cuesta nada adicional.
+                <p className="text-sm font-bold text-slate-900">¿Quieres que configuremos tu carta?</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                  Subimos y ordenamos tus productos, categorías y precios por ti. Si prefieres cargarla tú mismo, déjalo sin marcar.
                 </p>
               </div>
             </div>
-            <span className="shrink-0 text-sm font-bold text-brand-700">+ {money('S/', MENU_SETUP_FEE)}</span>
+            <span className="shrink-0 rounded-lg bg-brand-100/80 px-2.5 py-1 text-xs font-extrabold text-brand-800">
+              + {money('S/', setupPrice)}
+            </span>
           </label>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
-          <div>
-            <span className="text-sm text-slate-600">Total a pagar ({chosen?.name}, {monthsLabel(months)})</span>
-            {setupMenu && (
-              <p className="text-xs text-slate-500">
-                Plan: {money('S/', baseTotal)} + Configuración de carta: {money('S/', setupFee)}
+        {/* Resumen y pago */}
+        <div className="space-y-4 border-t border-slate-100 pt-5">
+          <StepTitle n={4} title="Resumen y pago" />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-5 py-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">
+                Total a pagar · Plan {chosen?.name} ({monthsLabel(months)})
               </p>
+              {setupMenu ? (
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Plan: {money('S/', baseTotal)} + Configuración de carta: {money('S/', setupFee)}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-xs text-slate-500">Sin adicionales incluidos</p>
+              )}
+            </div>
+            <span className="text-3xl font-extrabold tracking-tight text-slate-900">{money('S/', total)}</span>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            {settings.mp_enabled && (
+              <Button loading={busy === 'mp'} disabled={total <= 0} onClick={payMP}>
+                Pagar con tarjeta (Mercado Pago)
+              </Button>
+            )}
+            {hasManual && (
+              <Button
+                variant={settings.mp_enabled ? 'secondary' : 'primary'}
+                className="px-5 py-2.5 text-sm font-bold"
+                onClick={() => setShowManual((v) => !v)}
+              >
+                {showManual ? 'Ocultar datos de pago' : `Pagar ${money('S/', total)} con Yape / transferencia`}
+              </Button>
             )}
           </div>
-          <span className="text-2xl font-extrabold">{money('S/', total)}</span>
-        </div>
 
-        <h2 className="font-semibold">4. Paga</h2>
-        <div className="flex flex-wrap gap-3">
-          {settings.mp_enabled && <Button loading={busy === 'mp'} disabled={total <= 0} onClick={payMP}>💳 Pagar con tarjeta (Mercado Pago)</Button>}
-          {hasManual && <Button variant={settings.mp_enabled ? 'secondary' : 'primary'} onClick={() => setShowManual((v) => !v)}>📱 Pagar con Yape / transferencia</Button>}
-        </div>
-        {!settings.mp_enabled && !hasManual && (
-          <p className="text-sm text-slate-600">Para pagar, escríbenos{contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''} y te indicamos cómo.</p>
-        )}
+          {!settings.mp_enabled && !hasManual && (
+            <p className="text-sm text-slate-600">
+              Para pagar, escríbenos
+              {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''} y te indicamos cómo.
+            </p>
+          )}
 
-        {showManual && hasManual && (
-          <div className="space-y-4 rounded-xl border border-slate-200 p-4">
-            <p className="text-sm font-semibold">Paga exactamente <span className="text-brand-700">{money('S/', total)}</span> a:</p>
-            <ul className="space-y-1 text-sm text-slate-700">
-              {settings.yape_number && <li>📱 <strong>Yape / Plin:</strong> {settings.yape_number}{settings.yape_name ? ` (${settings.yape_name})` : ''}</li>}
-              {settings.bank_account && <li>🏦 <strong>{settings.bank_name || 'Banco'}:</strong> {settings.bank_account}{settings.bank_cci ? ` · CCI ${settings.bank_cci}` : ''}</li>}
-            </ul>
-            <p className="text-xs text-slate-500">Luego sube la captura del pago. Confirmamos y activamos tu plan (normalmente en pocas horas).</p>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white" />
-            <Field label="Nota (opcional)"><Textarea value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: pagué desde el Yape de Juan" /></Field>
-            <Button loading={busy === 'manual'} onClick={sendProof}>Enviar comprobante</Button>
-          </div>
-        )}
+          {showManual && hasManual &&
+            renderPaymentDetails(
+              total,
+              'Sube la captura del pago. Confirmamos y activamos tu plan normalmente en pocas horas.',
+              fileRef,
+              setFile,
+              note,
+              setNote,
+              'Ej.: pagué desde el Yape de Juan',
+              busy === 'manual',
+              sendProof,
+            )}
+        </div>
       </Card>
 
+      {/* Historial de pagos */}
       {orders.length > 0 && (
-        <Card>
-          <h2 className="mb-3 font-semibold">Mis pagos</h2>
+        <Card className="p-5 sm:p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900">Historial de pagos</h2>
+            {payments.length > 0 && (
+              <span className="text-xs text-slate-400">
+                Último confirmado: {fmtDate(payments[0].paid_at)} · {money('S/', Number(payments[0].amount))}
+              </span>
+            )}
+          </div>
           <div className="divide-y divide-slate-100">
             {orders.map((o) => {
-              const isUpgrade = (o as { kind?: string }).kind === 'upgrade'
+              const kindText =
+                o.kind === 'upgrade'
+                  ? 'Mejora de plan'
+                  : o.kind === 'menu_setup'
+                    ? 'Configuración de carta'
+                    : `Suscripción · ${monthsLabel(o.months)}`
               return (
-                <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                  <div>
-                    <p className="font-medium">{money('S/', Number(o.amount))} · {isUpgrade ? 'Mejora de plan' : monthsLabel(o.months)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Yape / transferencia'}</p>
-                    <p className="text-xs text-slate-500">{fmtDate(o.created_at)}{o.review_note ? ` · ${o.review_note}` : ''}</p>
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900">{money('S/', Number(o.amount))}</span>
+                      <span className="text-slate-300">•</span>
+                      <span className="font-medium text-slate-700">{kindText}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {fmtDate(o.created_at)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Yape / transferencia'}
+                      {o.kind === 'menu_setup' && o.status === 'paid' ? ' · Nos pondremos en contacto para configurar tu carta' : ''}
+                      {o.review_note ? ` · ${o.review_note}` : ''}
+                    </p>
                   </div>
                   <Pill tone={orderTone[o.status]}>{orderLabel[o.status]}</Pill>
                 </div>
@@ -383,7 +686,6 @@ export default function PlanPage() {
           </div>
         </Card>
       )}
-      {payments.length > 0 && <p className="text-xs text-slate-400">Último pago registrado: {fmtDate(payments[0].paid_at)} · {money('S/', Number(payments[0].amount))}</p>}
     </div>
   )
 }

@@ -117,6 +117,7 @@ export function CartSheet({
         p_cash_amount: paymentMethod === 'efectivo' ? cashAmount.trim() || null : null,
         p_notes: notes.trim() || null,
         p_items: cart.lines.map((l) => ({ id: l.id, qty: l.qty, kind: l.kind })),
+        p_branch: branch?.id ?? null,
       })
 
       if (error) {
@@ -127,7 +128,8 @@ export function CartSheet({
         }
         console.error('No se pudo registrar el pedido:', error)
       } else if (data) {
-        orderNumber = data.order_number
+        // Número de pedido del día (se reinicia cada día y por sucursal)
+        orderNumber = data.daily_number ?? data.order_number
         ticketUrl = `${window.location.origin}/pedido/${data.id}`
         lines = (data.items as Array<{ name: string; price: number | string; qty: number | string }>).map((i) => ({
           name: i.name,

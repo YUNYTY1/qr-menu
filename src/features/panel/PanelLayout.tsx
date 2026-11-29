@@ -100,6 +100,7 @@ export default function PanelLayout() {
     { to: `${base}/promotions`, label: 'Promociones', icon: 'promo' },
     { to: `${base}/theme`, label: 'Apariencia', icon: 'palette' },
     { to: `${base}/qr`, label: 'Código QR', icon: 'qr' },
+    { to: `${base}/orders`, label: 'Pedidos', icon: 'cart' },
     { to: `${base}/stats`, label: 'Estadísticas', icon: 'stats' },
     { to: `${base}/info`, label: 'Mi restaurante', icon: 'store' },
     { to: `${base}/plan`, label: 'Mi plan', icon: 'plans' },

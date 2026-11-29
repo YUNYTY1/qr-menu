@@ -19,6 +19,7 @@ import PromotionsPage from '@/features/panel/PromotionsPage'
 import ThemePage from '@/features/panel/ThemePage'
 import QRPage from '@/features/panel/QRPage'
 import StatsPage from '@/features/panel/StatsPage'
+import OrdersPage from '@/features/panel/OrdersPage'
 import InfoPage from '@/features/panel/InfoPage'
 import RegisterPage from '@/features/auth/RegisterPage'
 import OnboardingPage from '@/features/auth/OnboardingPage'
@@ -74,6 +75,7 @@ export default function App() {
               <Route path="promotions" element={<PromotionsPage />} />
               <Route path="theme" element={<ThemePage />} />
               <Route path="qr" element={<QRPage />} />
+              <Route path="orders" element={<OrdersPage />} />
               <Route path="stats" element={<StatsPage />} />
               <Route path="info" element={<InfoPage />} />
             </Route>

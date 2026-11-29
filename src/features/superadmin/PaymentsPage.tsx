@@ -12,6 +12,7 @@ import { Field, Input, Textarea, Toggle } from '@/components/ui/Form'
 import { Modal } from '@/components/ui/Modal'
 
 const isUpgrade = (o: PaymentOrder) => o.kind === 'upgrade'
+const isMenuSetup = (o: PaymentOrder) => o.kind === 'menu_setup'
 
 export default function PaymentsPage() {
   const toast = useToast()
@@ -36,7 +37,13 @@ export default function PaymentsPage() {
     setBusy(o.id)
     try {
       await unwrap(supabase.rpc('approve_payment_order', { p_order: o.id }))
-      toast(isUpgrade(o) ? 'Mejora aprobada: plan actualizado' : 'Pago aprobado: plan activado')
+      toast(
+        isMenuSetup(o)
+          ? 'Pago aprobado: configuración de carta registrada'
+          : isUpgrade(o)
+            ? 'Mejora aprobada: plan actualizado'
+            : 'Pago aprobado: plan activado',
+      )
       reload()
     }
     catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
@@ -65,9 +72,10 @@ export default function PaymentsPage() {
                     <div>
                       <Link to={`/superadmin/restaurants/${o.restaurant_id}`} className="font-semibold text-brand-700 hover:underline">{o.restaurants?.name}</Link>
                       <p className="text-xs text-slate-500">
-                        {fmtDate(o.created_at)} · {isUpgrade(o) ? `Mejora a Plan ${o.plans?.name}` : `Plan ${o.plans?.name} · ${monthsLabel(o.months)}`}
+                        {fmtDate(o.created_at)} · {isMenuSetup(o) ? 'Servicio adicional' : isUpgrade(o) ? `Mejora a Plan ${o.plans?.name}` : `Plan ${o.plans?.name} · ${monthsLabel(o.months)}`}
                       </p>
                       {isUpgrade(o) && <div className="mt-1.5"><Pill tone="amber">Mejora de plan</Pill></div>}
+                      {isMenuSetup(o) && <div className="mt-1.5"><Pill tone="green">Configuración de carta</Pill></div>}
                     </div>
                     <p className="text-xl font-extrabold">{money('S/', Number(o.amount))}</p>
                   </div>
@@ -80,9 +88,16 @@ export default function PaymentsPage() {
                       Al aprobar, el plan cambia a {o.plans?.name} y la fecha de vencimiento se mantiene igual.
                     </p>
                   )}
+                  {isMenuSetup(o) && (
+                    <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900">
+                      Al aprobar, se registra como ingreso de configuración. El plan y la fecha de vencimiento no cambian.
+                    </p>
+                  )}
                   <p className="text-xs text-slate-500">Verifica en tu Yape/banco que llegaron exactamente {money('S/', Number(o.amount))} antes de aprobar.</p>
                   <div className="flex gap-2">
-                    <Button loading={busy === o.id} onClick={() => approve(o)}>{isUpgrade(o) ? 'Aprobar y mejorar plan' : 'Aprobar y activar'}</Button>
+                    <Button loading={busy === o.id} onClick={() => approve(o)}>
+                      {isMenuSetup(o) ? 'Aprobar configuración' : isUpgrade(o) ? 'Aprobar y mejorar plan' : 'Aprobar y activar'}
+                    </Button>
                     <Button variant="secondary" disabled={busy === o.id} onClick={() => { setRejecting(o); setReason('') }}>Rechazar</Button>
                   </div>
                 </Card>
@@ -97,7 +112,14 @@ export default function PaymentsPage() {
                 <div className="divide-y divide-slate-100">
                   {data.history.map((o) => (
                     <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
-                      <span><strong>{o.restaurants?.name}</strong> · {o.plans?.name} · {isUpgrade(o) ? 'Mejora de plan' : monthsLabel(o.months)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Manual'}<span className="ml-2 text-xs text-slate-400">{fmtDate(o.created_at)}</span></span>
+                      <span>
+                        <strong>{o.restaurants?.name}</strong>
+                        {isMenuSetup(o)
+                          ? ' · Configuración de carta'
+                          : ` · ${o.plans?.name} · ${isUpgrade(o) ? 'Mejora de plan' : monthsLabel(o.months)}`}
+                        {' · '}{o.provider === 'mercadopago' ? 'Tarjeta' : 'Manual'}
+                        <span className="ml-2 text-xs text-slate-400">{fmtDate(o.created_at)}</span>
+                      </span>
                       <span className="flex items-center gap-3"><strong>{money('S/', Number(o.amount))}</strong>
                         <Pill tone={o.status === 'paid' ? 'green' : o.status === 'rejected' ? 'red' : 'slate'}>{{ paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado', pending: 'Pendiente' }[o.status]}</Pill></span>
                     </div>
@@ -131,11 +153,15 @@ function SettingsForm({ initial, onSaved }: { initial: BillingSettings; onSaved:
 
   async function save() {
     const trial = Number(f.trial_days)
+    const setupFee = Number(f.menu_setup_fee)
     if (!Number.isInteger(trial) || trial < 0 || trial > 60) return toast('Los días de prueba deben estar entre 0 y 60.', 'error')
+    if (Number.isNaN(setupFee) || setupFee < 0) return toast('El precio de configuración de carta debe ser 0 o mayor.', 'error')
     setBusy(true)
     try {
       await unwrap(supabase.from('billing_settings').update({
-        trial_days: trial, mp_enabled: f.mp_enabled,
+        trial_days: trial,
+        menu_setup_fee: Math.round(setupFee * 100) / 100,
+        mp_enabled: f.mp_enabled,
         yape_number: f.yape_number || null, yape_name: f.yape_name || null,
         bank_name: f.bank_name || null, bank_account: f.bank_account || null, bank_cci: f.bank_cci || null,
         contact_whatsapp: f.contact_whatsapp || null,
@@ -150,6 +176,7 @@ function SettingsForm({ initial, onSaved }: { initial: BillingSettings; onSaved:
       <Card className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Días de prueba gratis" hint="Para clientes que se registran solos (0 = sin prueba)"><Input type="number" min={0} max={60} value={f.trial_days} onChange={set('trial_days')} /></Field>
+          <Field label="Precio configuración de carta (S/)" hint="Cobro único por subir y ordenar la carta del cliente"><Input type="number" min={0} step="0.5" value={f.menu_setup_fee ?? 5} onChange={set('menu_setup_fee')} /></Field>
           <Field label="Tu WhatsApp de contacto"><Input value={f.contact_whatsapp ?? ''} inputMode="tel" onChange={set('contact_whatsapp')} /></Field>
           <Field label="Número de Yape / Plin"><Input value={f.yape_number ?? ''} inputMode="tel" onChange={set('yape_number')} /></Field>
           <Field label="Nombre del titular de Yape"><Input value={f.yape_name ?? ''} onChange={set('yape_name')} /></Field>

@@ -10,6 +10,7 @@ export interface BillingSettings {
   bank_account: string | null
   bank_cci: string | null
   contact_whatsapp: string | null
+  menu_setup_fee: number
 }
 
 export interface PaymentOrder {
@@ -21,8 +22,8 @@ export interface PaymentOrder {
   amount: number
   provider: 'manual' | 'mercadopago'
   status: 'pending' | 'paid' | 'rejected' | 'cancelled'
-  /** 'renewal' = renovación de plan; 'upgrade' = mejora a un plan superior (mismo vencimiento) */
-  kind?: 'renewal' | 'upgrade'
+  /** 'renewal' = renovación; 'upgrade' = mejora de plan; 'menu_setup' = configuración de carta */
+  kind?: 'renewal' | 'upgrade' | 'menu_setup'
   external_id: string | null
   proof_path: string | null
   note: string | null
