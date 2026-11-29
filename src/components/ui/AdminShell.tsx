@@ -12,19 +12,39 @@ export interface NavItem {
 
 export type NavigationIntent = { type: 'route'; to: string } | { type: 'signOut' }
 
-/** En celular la barra inferior muestra estas pestañas; el resto va en la hoja "Más". */
 const MAX_TABS = 4
+
+function SunIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </svg>
+  )
+}
+
+function MoonIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+    </svg>
+  )
+}
 
 export default function AdminShell({
   title,
   nav,
   top,
+  darkMode = false,
+  onToggleDarkMode,
   onInterceptNavigation,
   children,
 }: {
   title: string
   nav: NavItem[]
   top?: ReactNode
+  darkMode?: boolean
+  onToggleDarkMode?: () => void
   onInterceptNavigation?: (intent: NavigationIntent) => boolean
   children: ReactNode
 }) {
@@ -33,14 +53,12 @@ export default function AdminShell({
   const { profile, session, signOut } = useAuth()
   const { pathname } = useLocation()
 
-  // Con 5 secciones o menos se muestran todas; con más, 4 fijas + "Más"
   const showMore = nav.length > MAX_TABS + 1
   const tabs = showMore ? nav.slice(0, MAX_TABS) : nav
   const extra = showMore ? nav.slice(MAX_TABS) : []
   const isOn = (n: NavItem) => (n.end ? pathname === n.to : pathname === n.to || pathname.startsWith(`${n.to}/`))
   const moreActive = extra.some(isOn)
 
-  // Al cambiar de pantalla se cierran el menú lateral y la hoja "Más"
   useEffect(() => {
     setOpen(false)
     setMoreOpen(false)
@@ -76,17 +94,21 @@ export default function AdminShell({
   const account = profile?.full_name || session?.user.email
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#faf9f7] text-slate-900 lg:flex">
+    <div
+      className={`min-h-screen overflow-x-clip lg:flex ${
+        darkMode ? 'panel-dark bg-[#090d16] text-slate-100' : 'bg-[#faf9f7] text-slate-900'
+      }`}
+    >
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[2px] lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       {/* Menú lateral: fijo en escritorio, cajón en celular */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-slate-800/80 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-slate-300 shadow-2xl transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-slate-800/90 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-slate-300 shadow-2xl transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -136,7 +158,31 @@ export default function AdminShell({
           ))}
         </nav>
 
-        <div className="border-t border-white/10 bg-slate-950/50 p-3">
+        <div className="space-y-2 border-t border-white/10 bg-slate-950/60 p-3">
+          {onToggleDarkMode && (
+            <button
+              type="button"
+              onClick={onToggleDarkMode}
+              className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-orange-500/40 hover:bg-white/10"
+            >
+              <span className="flex items-center gap-2">
+                {darkMode ? <SunIcon className="h-4 w-4 text-orange-400" /> : <MoonIcon className="h-4 w-4 text-orange-400" />}
+                <span>{darkMode ? 'Modo claro' : 'Modo oscuro'}</span>
+              </span>
+              <span
+                className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                  darkMode ? 'bg-orange-500' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`h-4 w-4 rounded-full bg-white transition-transform ${
+                    darkMode ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </span>
+            </button>
+          )}
+
           <div className="rounded-xl bg-white/5 px-3 py-2">
             <p className="truncate text-xs font-medium text-slate-300">{account}</p>
             <button
@@ -152,13 +198,23 @@ export default function AdminShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barra superior (solo celular y tableta) */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 py-2 backdrop-blur-md lg:hidden">
+        <header
+          className={`sticky top-0 z-30 flex items-center justify-between gap-2.5 border-b px-4 py-2 backdrop-blur-md lg:hidden ${
+            darkMode
+              ? 'border-slate-800/90 bg-[#0d1322]/90 text-slate-100'
+              : 'border-slate-200/80 bg-white/90 text-slate-900'
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setOpen(true)}
               aria-label="Abrir menú"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 active:scale-95"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 ${
+                darkMode
+                  ? 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               <Icon name="menu" className="h-5 w-5" />
             </button>
@@ -168,18 +224,45 @@ export default function AdminShell({
               className="h-9 w-auto object-contain"
             />
           </div>
-          <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700">{title}</span>
+
+          <div className="flex items-center gap-2">
+            {onToggleDarkMode && (
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+                  darkMode
+                    ? 'border-slate-700 bg-slate-800/90 text-orange-400 hover:bg-slate-700'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
+              </button>
+            )}
+            <span
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                darkMode ? 'bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30' : 'bg-orange-50 text-orange-700'
+              }`}
+            >
+              {title}
+            </span>
+          </div>
         </header>
 
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-8">
           {children}
         </main>
 
-        {/* Barra inferior estilo app: pocas pestañas + "Más" */}
+        {/* Barra inferior estilo app */}
         {nav.length > 0 && (
           <nav
             aria-label="Secciones del panel"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] backdrop-blur-md lg:hidden"
+            className={`fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden ${
+              darkMode
+                ? 'border-slate-800/90 bg-[#0d1322]/95 shadow-[0_-6px_24px_-6px_rgba(0,0,0,0.65)]'
+                : 'border-slate-200/90 bg-white/95 shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)]'
+            }`}
           >
             <div
               className="mx-auto grid max-w-xl"
@@ -195,10 +278,32 @@ export default function AdminShell({
                 >
                   {({ isActive }) => (
                     <>
-                      <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${isActive ? 'bg-orange-100 text-orange-600' : 'text-slate-500'}`}>
+                      <span
+                        className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                          isActive
+                            ? darkMode
+                              ? 'bg-orange-500/20 text-orange-400'
+                              : 'bg-orange-100 text-orange-600'
+                            : darkMode
+                              ? 'text-slate-400'
+                              : 'text-slate-500'
+                        }`}
+                      >
                         <Icon name={n.icon} className="h-5 w-5" />
                       </span>
-                      <span className={`max-w-full truncate ${isActive ? 'text-orange-700' : 'text-slate-500'}`}>{n.label}</span>
+                      <span
+                        className={`max-w-full truncate ${
+                          isActive
+                            ? darkMode
+                              ? 'text-orange-400'
+                              : 'text-orange-700'
+                            : darkMode
+                              ? 'text-slate-400'
+                              : 'text-slate-500'
+                        }`}
+                      >
+                        {n.label}
+                      </span>
                     </>
                   )}
                 </NavLink>
@@ -210,10 +315,32 @@ export default function AdminShell({
                   aria-haspopup="dialog"
                   className="flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 pt-1 text-[10px] font-semibold leading-tight active:scale-95"
                 >
-                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${moreActive ? 'bg-orange-100 text-orange-600' : 'text-slate-500'}`}>
+                  <span
+                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                      moreActive
+                        ? darkMode
+                          ? 'bg-orange-500/20 text-orange-400'
+                          : 'bg-orange-100 text-orange-600'
+                        : darkMode
+                          ? 'text-slate-400'
+                          : 'text-slate-500'
+                    }`}
+                  >
                     <Icon name="menu" className="h-5 w-5" />
                   </span>
-                  <span className={`max-w-full truncate ${moreActive ? 'text-orange-700' : 'text-slate-500'}`}>Más</span>
+                  <span
+                    className={`max-w-full truncate ${
+                      moreActive
+                        ? darkMode
+                          ? 'text-orange-400'
+                          : 'text-orange-700'
+                        : darkMode
+                          ? 'text-slate-400'
+                          : 'text-slate-500'
+                    }`}
+                  >
+                    Más
+                  </span>
                 </button>
               )}
             </div>
@@ -221,12 +348,16 @@ export default function AdminShell({
         )}
       </div>
 
-      {/* Hoja "Más": el resto de secciones y la cuenta */}
+      {/* Hoja "Más" */}
       {moreOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Más opciones">
-          <div className="anim-fade-in absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]" onClick={() => setMoreOpen(false)} />
-          <div className="anim-sheet-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
-            <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-slate-200" aria-hidden="true" />
+          <div className="anim-fade-in absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]" onClick={() => setMoreOpen(false)} />
+          <div
+            className={`anim-sheet-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl ${
+              darkMode ? 'border-t border-slate-800 bg-[#0f172a] text-slate-100' : 'bg-white text-slate-900'
+            }`}
+          >
+            <div className={`mx-auto mb-3 h-1.5 w-11 rounded-full ${darkMode ? 'bg-slate-700' : 'bg-slate-200'}`} aria-hidden="true" />
             <p className="px-1 pb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Más opciones</p>
             <div className="grid gap-1">
               {extra.map((n) => (
@@ -237,25 +368,41 @@ export default function AdminShell({
                   onClick={(e) => handleNavClick(e, n.to)}
                   className={({ isActive }) =>
                     `flex min-h-[52px] items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition active:scale-[0.99] ${
-                      isActive ? 'bg-orange-50 text-orange-700' : 'text-slate-700 active:bg-slate-100'
+                      isActive
+                        ? darkMode
+                          ? 'bg-orange-500/15 text-orange-300'
+                          : 'bg-orange-50 text-orange-700'
+                        : darkMode
+                          ? 'text-slate-200 active:bg-slate-800'
+                          : 'text-slate-700 active:bg-slate-100'
                     }`
                   }
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
                     <Icon name={n.icon} className="h-5 w-5" />
                   </span>
                   <span className="truncate">{n.label}</span>
                 </NavLink>
               ))}
             </div>
-            <div className="mt-3 border-t border-slate-100 pt-3">
-              {account && <p className="truncate px-1 pb-1 text-xs font-medium text-slate-500">{account}</p>}
+            <div className={`mt-3 border-t pt-3 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
+              {account && <p className="truncate px-1 pb-1 text-xs font-medium text-slate-400">{account}</p>}
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-rose-600 transition active:bg-rose-50"
+                className={`flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition ${
+                  darkMode ? 'text-rose-400 active:bg-rose-950/50' : 'text-rose-600 active:bg-rose-50'
+                }`}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    darkMode ? 'bg-rose-950/60 text-rose-400' : 'bg-rose-50 text-rose-600'
+                  }`}
+                >
                   <Icon name="logout" className="h-5 w-5" />
                 </span>
                 Cerrar sesión

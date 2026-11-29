@@ -50,8 +50,8 @@ function StepTitle({ n, title, subtitle }: { n: number; title: string; subtitle?
         {n}
       </span>
       <div>
-        <h2 className="text-base font-bold text-slate-900">{title}</h2>
-        {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+        <h2 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">{title}</h2>
+        {subtitle && <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{subtitle}</p>}
       </div>
     </div>
   )
@@ -106,17 +106,17 @@ export default function PlanPage() {
   const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<'mp' | 'manual' | 'upgrade' | 'setup' | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null!)
 
   const [showUpgrade, setShowUpgrade] = useState(false)
   const [upFile, setUpFile] = useState<File | null>(null)
   const [upNote, setUpNote] = useState('')
-  const upFileRef = useRef<HTMLInputElement>(null)
+  const upFileRef = useRef<HTMLInputElement>(null!)
 
   const [showSetup, setShowSetup] = useState(false)
   const [setupFile, setSetupFile] = useState<File | null>(null)
   const [setupNote, setSetupNote] = useState('')
-  const setupFileRef = useRef<HTMLInputElement>(null)
+  const setupFileRef = useRef<HTMLInputElement>(null!)
 
   useEffect(() => { if (data?.sub && !planId) setPlanId(data.sub.plan_id) }, [data, planId])
 
@@ -248,19 +248,19 @@ export default function PlanPage() {
   const orderLabel = { pending: 'En revisión', paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado' } as const
 
   const renderPaymentDetails = (
-  amount: number,
-  hint: string,
-  inputRef: React.RefObject<HTMLInputElement>,
-  onFile: (f: File | null) => void,
-  noteVal: string,
-  onNote: (v: string) => void,
-  placeholder: string,
-  isLoading: boolean,
-  onSubmit: () => void,
-) => (
-    <div className="mt-4 space-y-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-        <p className="text-sm font-medium text-slate-700">Transfiere o yapea el monto exacto:</p>
+    amount: number,
+    hint: string,
+    inputRef: React.RefObject<HTMLInputElement>,
+    onFile: (f: File | null) => void,
+    noteVal: string,
+    onNote: (v: string) => void,
+    placeholder: string,
+    isLoading: boolean,
+    onSubmit: () => void,
+  ) => (
+    <div className="mt-4 space-y-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 [.panel-dark_&]:border-slate-800">
+        <p className="text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-300">Transfiere o yapea el monto exacto:</p>
         <span className="rounded-lg bg-brand-600 px-2.5 py-1 text-sm font-extrabold text-white">
           {money('S/', amount)}
         </span>
@@ -268,31 +268,31 @@ export default function PlanPage() {
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         {settings.yape_number && (
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">Yape / Plin</p>
-            <p className="mt-0.5 text-base font-bold text-slate-900">{settings.yape_number}</p>
-            {settings.yape_name && <p className="text-xs text-slate-500">{settings.yape_name}</p>}
+          <div className="rounded-xl border border-slate-200 bg-white p-3 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#111827]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700 [.panel-dark_&]:text-orange-400">Yape / Plin</p>
+            <p className="mt-0.5 text-base font-bold text-slate-900 [.panel-dark_&]:text-white">{settings.yape_number}</p>
+            {settings.yape_name && <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{settings.yape_name}</p>}
           </div>
         )}
         {settings.bank_account && (
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{settings.bank_name || 'Transferencia bancaria'}</p>
-            <p className="mt-0.5 text-sm font-bold text-slate-900">{settings.bank_account}</p>
-            {settings.bank_cci && <p className="text-xs text-slate-500">CCI: {settings.bank_cci}</p>}
+          <div className="rounded-xl border border-slate-200 bg-white p-3 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#111827]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 [.panel-dark_&]:text-slate-400">{settings.bank_name || 'Transferencia bancaria'}</p>
+            <p className="mt-0.5 text-sm font-bold text-slate-900 [.panel-dark_&]:text-white">{settings.bank_account}</p>
+            {settings.bank_cci && <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">CCI: {settings.bank_cci}</p>}
           </div>
         )}
       </div>
 
-      <p className="text-xs text-slate-500">{hint}</p>
+      <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{hint}</p>
 
-      <div className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-3.5">
-        <label className="block text-xs font-semibold text-slate-700">Captura del comprobante *</label>
+      <div className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-3.5 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#111827]">
+        <label className="block text-xs font-semibold text-slate-700 [.panel-dark_&]:text-slate-300">Captura del comprobante *</label>
         <input
           ref={inputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand-600 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-700"
+          className="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand-600 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-700 [.panel-dark_&]:text-slate-300"
         />
       </div>
 
@@ -310,12 +310,11 @@ export default function PlanPage() {
     <div className="max-w-4xl space-y-6 pb-10">
       <PageHeader title="Mi plan" subtitle="Administra tu suscripción, solicita ayuda con tu carta o renueva cuando quieras." />
 
-      {pago === 'ok' && <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">¡Gracias! Estamos confirmando tu pago con Mercado Pago. Tu plan se actualiza en unos segundos.</p>}
-      {pago === 'pendiente' && <p className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">Tu pago está pendiente en Mercado Pago. Apenas se apruebe, tu plan se activará solo.</p>}
-      {pago === 'error' && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">El pago no se completó. Puedes intentarlo de nuevo o pagar por Yape.</p>}
+      {pago === 'ok' && <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 [.panel-dark_&]:border-emerald-500/30 [.panel-dark_&]:bg-emerald-950/50 [.panel-dark_&]:text-emerald-200">¡Gracias! Estamos confirmando tu pago con Mercado Pago. Tu plan se actualiza en unos segundos.</p>}
+      {pago === 'pendiente' && <p className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">Tu pago está pendiente en Mercado Pago. Apenas se apruebe, tu plan se activará solo.</p>}
+      {pago === 'error' && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 [.panel-dark_&]:border-rose-500/30 [.panel-dark_&]:bg-rose-950/50 [.panel-dark_&]:text-rose-200">El pago no se completó. Puedes intentarlo de nuevo o pagar por Yape.</p>}
 
-      {/* Resumen del plan actual */}
-      <Card className="relative overflow-hidden border-slate-200/90 bg-gradient-to-br from-white via-white to-slate-50/90 p-5 sm:p-6">
+      <Card className="relative overflow-hidden border-slate-200/90 bg-gradient-to-br from-white via-white to-slate-50/90 p-5 sm:p-6 [.panel-dark_&]:from-[#111827] [.panel-dark_&]:via-[#111827] [.panel-dark_&]:to-[#0d1322]">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -323,14 +322,14 @@ export default function PlanPage() {
               <Badge status={status} />
             </div>
             <div className="flex items-baseline gap-2.5">
-              <p className="text-2xl font-extrabold tracking-tight text-slate-900">{current?.name ?? 'Sin plan'}</p>
+              <p className="text-2xl font-extrabold tracking-tight text-slate-900 [.panel-dark_&]:text-white">{current?.name ?? 'Sin plan'}</p>
               {current && (
-                <span className="text-sm font-semibold text-slate-500">
+                <span className="text-sm font-semibold text-slate-500 [.panel-dark_&]:text-slate-400">
                   · {money('S/', Number(current.price))}/mes
                 </span>
               )}
             </div>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 [.panel-dark_&]:text-slate-300">
               {sub?.end_date
                 ? `${status === 'pendiente' ? 'Tu período de prueba termina' : 'Vence'} el ${fmtDate(sub.end_date)}`
                 : 'Sin fecha de vencimiento'}
@@ -338,10 +337,10 @@ export default function PlanPage() {
           </div>
 
           {days !== null && days >= 0 && (
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
               <div className="text-right">
-                <p className="text-2xl font-extrabold leading-none text-brand-600">{days}</p>
-                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <p className="text-2xl font-extrabold leading-none text-brand-600 [.panel-dark_&]:text-orange-400">{days}</p>
+                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-slate-500 [.panel-dark_&]:text-slate-400">
                   {days === 1 ? 'día restante' : 'días restantes'}
                 </p>
               </div>
@@ -350,17 +349,16 @@ export default function PlanPage() {
         </div>
 
         {(status === 'vencido' || status === 'suspendido' || status === 'cancelado') && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900">
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 [.panel-dark_&]:border-amber-500/30 [.panel-dark_&]:bg-amber-950/50 [.panel-dark_&]:text-amber-200">
             Tu menú público está pausado temporalmente. Renueva tu plan abajo para reactivarlo; toda tu carta sigue guardada.
           </div>
         )}
       </Card>
 
-      {/* Acciones rápidas: Mejora de plan + Servicio independiente de configurar carta */}
       {(canUpgrade || canOrderSetup) && (
         <div className={`grid gap-4 ${canUpgrade && canOrderSetup ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
           {canUpgrade && upgradeTarget && current && sub?.end_date && (
-            <Card className="flex flex-col justify-between border-brand-200/90 bg-gradient-to-br from-brand-50/70 via-white to-white p-5">
+            <Card className="flex flex-col justify-between border-brand-200/90 bg-gradient-to-br from-brand-50/70 via-white to-white p-5 [.panel-dark_&]:border-orange-500/30 [.panel-dark_&]:from-orange-950/20 [.panel-dark_&]:via-[#111827] [.panel-dark_&]:to-[#111827]">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -368,23 +366,23 @@ export default function PlanPage() {
                       <ArrowUpIcon className="h-4 w-4" />
                     </span>
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">Mejora inmediata</p>
-                      <h3 className="text-base font-bold text-slate-900">Sube a {upgradeTarget.name}</h3>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700 [.panel-dark_&]:text-orange-400">Mejora inmediata</p>
+                      <h3 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">Sube a {upgradeTarget.name}</h3>
                     </div>
                   </div>
-                  <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-extrabold text-brand-800">
+                  <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-extrabold text-brand-800 [.panel-dark_&]:bg-orange-500/20 [.panel-dark_&]:text-orange-300">
                     {money('S/', upgradeCost)}
                   </span>
                 </div>
 
-                <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                  Pago único por la diferencia. Mantienes tu vencimiento del <strong className="font-semibold text-slate-800">{fmtDate(sub.end_date)}</strong> y accedes de inmediato a {planFeatures(upgradeTarget).slice(-2).join(' y ').toLowerCase()}.
+                <p className="mt-3 text-sm leading-relaxed text-slate-600 [.panel-dark_&]:text-slate-300">
+                  Pago único por la diferencia. Mantienes tu vencimiento del <strong className="font-semibold text-slate-800 [.panel-dark_&]:text-white">{fmtDate(sub.end_date)}</strong> y accedes de inmediato a {planFeatures(upgradeTarget).slice(-2).join(' y ').toLowerCase()}.
                 </p>
               </div>
 
               <div className="mt-4 pt-2">
                 {pendingUpgrade ? (
-                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800">
+                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">
                     Tu solicitud de mejora está en revisión. Activaremos el plan apenas confirmemos tu pago.
                   </p>
                 ) : hasManual ? (
@@ -392,9 +390,9 @@ export default function PlanPage() {
                     {showUpgrade ? 'Ocultar formulario' : `Mejorar a ${upgradeTarget.name} por ${money('S/', upgradeCost)}`}
                   </Button>
                 ) : (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 [.panel-dark_&]:text-slate-400">
                     Para mejorar tu plan, escríbenos
-                    {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
+                    {contact ? <> por <a className="font-semibold text-brand-700 underline [.panel-dark_&]:text-orange-400" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
                   </p>
                 )}
               </div>
@@ -415,29 +413,29 @@ export default function PlanPage() {
           )}
 
           {canOrderSetup && (
-            <Card className="flex flex-col justify-between border-slate-200/90 bg-gradient-to-br from-orange-50/40 via-white to-white p-5">
+            <Card className="flex flex-col justify-between border-slate-200/90 bg-gradient-to-br from-orange-50/40 via-white to-white p-5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:from-slate-900/60 [.panel-dark_&]:via-[#111827] [.panel-dark_&]:to-[#111827]">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-brand-400 shadow-xs">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-brand-400 shadow-xs [.panel-dark_&]:bg-slate-800">
                       <SparklesIcon className="h-4 w-4" />
                     </span>
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">Servicio adicional</p>
-                      <h3 className="text-base font-bold text-slate-900">Configuramos tu carta</h3>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700 [.panel-dark_&]:text-orange-400">Servicio adicional</p>
+                      <h3 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">Configuramos tu carta</h3>
                     </div>
                   </div>
-                  <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white">
+                  <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white [.panel-dark_&]:bg-orange-600">
                     {money('S/', setupPrice)}
                   </span>
                 </div>
 
-                <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                  Subimos y ordenamos tus categorías, platos y precios por ti. Es un pago único independiente que <strong className="font-semibold text-slate-800">no modifica tu plan ni tu vencimiento</strong>.
+                <p className="mt-3 text-sm leading-relaxed text-slate-600 [.panel-dark_&]:text-slate-300">
+                  Subimos y ordenamos tus categorías, platos y precios por ti. Es un pago único independiente que <strong className="font-semibold text-slate-800 [.panel-dark_&]:text-white">no modifica tu plan ni tu vencimiento</strong>.
                 </p>
 
                 {latestPaidSetup && !pendingSetup && (
-                  <p className="mt-2.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  <p className="mt-2.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 [.panel-dark_&]:bg-emerald-950/50 [.panel-dark_&]:text-emerald-300">
                     Pago confirmado el {fmtDate(latestPaidSetup.paid_at ?? latestPaidSetup.created_at)}. Nos pondremos en contacto contigo para dejar tu carta lista.
                   </p>
                 )}
@@ -445,21 +443,21 @@ export default function PlanPage() {
 
               <div className="mt-4 pt-2">
                 {pendingSetup ? (
-                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800">
+                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">
                     Tu solicitud está en revisión. Apenas aprobemos el pago te contactaremos para armar tu carta.
                   </p>
                 ) : hasManual ? (
                   <Button
                     variant="secondary"
-                    className="w-full justify-center border-slate-300 font-semibold hover:border-brand-500 hover:text-brand-700"
+                    className="w-full justify-center border-slate-300 font-semibold hover:border-brand-500 hover:text-brand-700 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-100 [.panel-dark_&]:hover:border-orange-500 [.panel-dark_&]:hover:bg-slate-700"
                     onClick={() => setShowSetup((v) => !v)}
                   >
                     {showSetup ? 'Ocultar formulario' : `Solicitar configuración por ${money('S/', setupPrice)}`}
                   </Button>
                 ) : (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 [.panel-dark_&]:text-slate-400">
                     Para pedir este servicio, escríbenos
-                    {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
+                    {contact ? <> por <a className="font-semibold text-brand-700 underline [.panel-dark_&]:text-orange-400" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
                   </p>
                 )}
               </div>
@@ -482,12 +480,11 @@ export default function PlanPage() {
       )}
 
       {isSuperadmin && (
-        <p className="rounded-2xl border border-slate-200 bg-slate-100/80 p-3.5 text-sm text-slate-600">
+        <p className="rounded-2xl border border-slate-200 bg-slate-100/80 p-3.5 text-sm text-slate-600 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-slate-900/80 [.panel-dark_&]:text-slate-300">
           Estás viendo este panel como Grupo Underty. Los comprobantes de clientes se aprueban desde “Pagos”.
         </p>
       )}
 
-      {/* Bloque principal de renovación / contratación */}
       <Card className="space-y-6 p-5 sm:p-6">
         <div className="space-y-3">
           <StepTitle n={1} title="Elige tu plan" subtitle="Selecciona el plan que mejor se adapte a tu local." />
@@ -503,25 +500,25 @@ export default function PlanPage() {
                   onClick={() => setPlanId(p.id)}
                   className={`relative flex flex-col justify-between rounded-2xl border p-4 sm:p-5 text-left transition ${
                     selected
-                      ? 'border-brand-500 bg-brand-50/40 ring-2 ring-brand-500/20 shadow-xs'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
+                      ? 'border-brand-500 bg-brand-50/40 ring-2 ring-brand-500/20 shadow-xs [.panel-dark_&]:bg-orange-500/10'
+                      : 'border-slate-200 bg-white hover:border-slate-300 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:hover:border-slate-700'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-base font-extrabold text-slate-900">{p.name}</p>
+                      <p className="text-base font-extrabold text-slate-900 [.panel-dark_&]:text-white">{p.name}</p>
                       {isCurrent && <Pill tone="green">Actual</Pill>}
                     </div>
                     <div className="mt-2 flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold tracking-tight text-brand-600">
+                      <span className="text-3xl font-extrabold tracking-tight text-brand-600 [.panel-dark_&]:text-orange-400">
                         S/ {Number(p.price).toFixed(0)}
                       </span>
-                      <span className="text-xs font-medium text-slate-500">/ mes</span>
+                      <span className="text-xs font-medium text-slate-500 [.panel-dark_&]:text-slate-400">/ mes</span>
                     </div>
-                    <ul className="mt-4 space-y-2 border-t border-slate-200/80 pt-3.5 text-xs text-slate-600">
+                    <ul className="mt-4 space-y-2 border-t border-slate-200/80 pt-3.5 text-xs text-slate-600 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:text-slate-300">
                       {features.map((feat) => (
                         <li key={feat} className="flex items-center gap-2">
-                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700 [.panel-dark_&]:bg-orange-500/15 [.panel-dark_&]:text-orange-400">
                             <CheckIcon className="h-3 w-3" />
                           </span>
                           <span>{feat}</span>
@@ -535,7 +532,7 @@ export default function PlanPage() {
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-slate-100 pt-5">
+        <div className="space-y-3 border-t border-slate-100 pt-5 [.panel-dark_&]:border-slate-800">
           <StepTitle n={2} title="Elige el periodo" subtitle="Renueva por meses o asegura varios meses juntos." />
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
             {MONTH_OPTIONS.map((m) => {
@@ -548,7 +545,7 @@ export default function PlanPage() {
                   className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
                     active
                       ? 'border-brand-500 bg-brand-600 text-white shadow-2xs'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-800'
                   }`}
                 >
                   {monthsLabel(m)}
@@ -558,13 +555,13 @@ export default function PlanPage() {
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-slate-100 pt-5">
+        <div className="space-y-3 border-t border-slate-100 pt-5 [.panel-dark_&]:border-slate-800">
           <StepTitle n={3} title="Adicional opcional" subtitle="Si quieres, nosotros subimos y ordenamos tus productos." />
           <label
             className={`flex cursor-pointer items-start justify-between gap-4 rounded-2xl border p-4 transition ${
               setupMenu
-                ? 'border-brand-500 bg-brand-50/50 ring-2 ring-brand-500/20'
-                : 'border-slate-200 bg-white hover:border-slate-300'
+                ? 'border-brand-500 bg-brand-50/50 ring-2 ring-brand-500/20 [.panel-dark_&]:bg-orange-500/10'
+                : 'border-slate-200 bg-white hover:border-slate-300 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:hover:border-slate-700'
             }`}
           >
             <div className="flex items-start gap-3">
@@ -575,36 +572,35 @@ export default function PlanPage() {
                 className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
               <div>
-                <p className="text-sm font-bold text-slate-900">¿Quieres que configuremos tu carta?</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                <p className="text-sm font-bold text-slate-900 [.panel-dark_&]:text-white">¿Quieres que configuremos tu carta?</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-500 [.panel-dark_&]:text-slate-400">
                   Subimos y ordenamos tus productos, categorías y precios por ti. Si prefieres cargarla tú mismo, déjalo sin marcar.
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-lg bg-brand-100/80 px-2.5 py-1 text-xs font-extrabold text-brand-800">
+            <span className="shrink-0 rounded-lg bg-brand-100/80 px-2.5 py-1 text-xs font-extrabold text-brand-800 [.panel-dark_&]:bg-orange-500/20 [.panel-dark_&]:text-orange-300">
               + {money('S/', setupPrice)}
             </span>
           </label>
         </div>
 
-        {/* Resumen y pago */}
-        <div className="space-y-4 border-t border-slate-100 pt-5">
+        <div className="space-y-4 border-t border-slate-100 pt-5 [.panel-dark_&]:border-slate-800">
           <StepTitle n={4} title="Resumen y pago" />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-5 py-4 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
             <div>
-              <p className="text-sm font-semibold text-slate-800">
+              <p className="text-sm font-semibold text-slate-800 [.panel-dark_&]:text-slate-100">
                 Total a pagar · Plan {chosen?.name} ({monthsLabel(months)})
               </p>
               {setupMenu ? (
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
                   Plan: {money('S/', baseTotal)} + Configuración de carta: {money('S/', setupFee)}
                 </p>
               ) : (
-                <p className="mt-0.5 text-xs text-slate-500">Sin adicionales incluidos</p>
+                <p className="mt-0.5 text-xs text-slate-500 [.panel-dark_&]:text-slate-400">Sin adicionales incluidos</p>
               )}
             </div>
-            <span className="text-3xl font-extrabold tracking-tight text-slate-900">{money('S/', total)}</span>
+            <span className="text-3xl font-extrabold tracking-tight text-slate-900 [.panel-dark_&]:text-white">{money('S/', total)}</span>
           </div>
 
           <div className="flex flex-wrap gap-3">
@@ -625,9 +621,9 @@ export default function PlanPage() {
           </div>
 
           {!settings.mp_enabled && !hasManual && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 [.panel-dark_&]:text-slate-400">
               Para pagar, escríbenos
-              {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''} y te indicamos cómo.
+              {contact ? <> por <a className="font-semibold text-brand-700 underline [.panel-dark_&]:text-orange-400" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''} y te indicamos cómo.
             </p>
           )}
 
@@ -646,18 +642,17 @@ export default function PlanPage() {
         </div>
       </Card>
 
-      {/* Historial de pagos */}
       {orders.length > 0 && (
         <Card className="p-5 sm:p-6">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">Historial de pagos</h2>
+            <h2 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">Historial de pagos</h2>
             {payments.length > 0 && (
               <span className="text-xs text-slate-400">
                 Último confirmado: {fmtDate(payments[0].paid_at)} · {money('S/', Number(payments[0].amount))}
               </span>
             )}
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 [.panel-dark_&]:divide-slate-800">
             {orders.map((o) => {
               const kindText =
                 o.kind === 'upgrade'
@@ -669,11 +664,11 @@ export default function PlanPage() {
                 <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{money('S/', Number(o.amount))}</span>
-                      <span className="text-slate-300">•</span>
-                      <span className="font-medium text-slate-700">{kindText}</span>
+                      <span className="font-bold text-slate-900 [.panel-dark_&]:text-white">{money('S/', Number(o.amount))}</span>
+                      <span className="text-slate-300 [.panel-dark_&]:text-slate-600">•</span>
+                      <span className="font-medium text-slate-700 [.panel-dark_&]:text-slate-200">{kindText}</span>
                     </div>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
                       {fmtDate(o.created_at)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Yape / transferencia'}
                       {o.kind === 'menu_setup' && o.status === 'paid' ? ' · Nos pondremos en contacto para configurar tu carta' : ''}
                       {o.review_note ? ` · ${o.review_note}` : ''}

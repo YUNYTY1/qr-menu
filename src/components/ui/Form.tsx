@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
-// En celular los campos usan texto de 16 px (evita el zoom automático de iPhone al escribir) y miden al menos 44 px
-const base = 'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 disabled:bg-slate-100 disabled:text-slate-500 sm:py-2 sm:text-sm'
+const base =
+  'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 disabled:bg-slate-100 disabled:text-slate-500 sm:py-2 sm:text-sm [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-100 [.panel-dark_&]:placeholder:text-slate-500 [.panel-dark_&]:focus:ring-brand-500/25 [.panel-dark_&]:disabled:bg-slate-900 [.panel-dark_&]:disabled:text-slate-500'
 
 const QUICK_COLORS = [
   '#ea580c', '#dc2626', '#d97706', '#16a34a',
@@ -61,10 +61,10 @@ function hsvToHex(h: number, s: number, v: number): string {
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1 block text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-300">{label}</span>
       {children}
-      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
+      {hint && !error && <span className="mt-1 block text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{hint}</span>}
+      {error && <span className="mt-1 block text-xs text-red-600 [.panel-dark_&]:text-rose-400">{error}</span>}
     </label>
   )
 }
@@ -77,10 +77,10 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
   return (
     <label className={`flex min-h-[44px] items-center gap-3 sm:min-h-0 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>
       <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-brand-600' : 'bg-slate-300'}`}>
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-brand-600' : 'bg-slate-300 [.panel-dark_&]:bg-slate-700'}`}>
         <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${checked ? 'translate-x-5' : ''}`} />
       </button>
-      <span className="min-w-0 text-sm text-slate-700">{label}</span>
+      <span className="min-w-0 text-sm text-slate-700 [.panel-dark_&]:text-slate-300">{label}</span>
     </label>
   )
 }
@@ -156,13 +156,13 @@ export function ColorField({ label, value, onChange, disabled }: { label: string
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
             title="Selector del sistema"
-            className="h-11 w-11 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10"
+            className="h-11 w-11 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#0b101d]"
           />
           <button
             type="button"
             disabled={disabled}
             onClick={() => setOpen((o) => !o)}
-            className="h-11 shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10"
+            className="h-11 shrink-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-700"
           >
             Paleta
           </button>
@@ -177,7 +177,7 @@ export function ColorField({ label, value, onChange, disabled }: { label: string
       </Field>
 
       {open && !disabled && (
-        <div className="z-30 mt-2 w-full max-w-[270px] space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl">
+        <div className="z-30 mt-2 w-full max-w-[270px] space-y-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#111827]">
           <div
             ref={padRef}
             onPointerDown={handlePointerDown}
@@ -233,12 +233,12 @@ export function ColorField({ label, value, onChange, disabled }: { label: string
             ))}
           </div>
 
-          <div className="flex items-center justify-between pt-0.5 text-xs text-slate-500">
-            <span className="font-mono font-semibold text-slate-700">{safePreview.toUpperCase()}</span>
+          <div className="flex items-center justify-between pt-0.5 text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
+            <span className="font-mono font-semibold text-slate-700 [.panel-dark_&]:text-slate-200">{safePreview.toUpperCase()}</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="min-h-[36px] rounded-lg bg-slate-900 px-3 py-1 font-semibold text-white hover:bg-slate-800 sm:min-h-0 sm:px-2.5"
+              className="min-h-[36px] rounded-lg bg-slate-900 px-3 py-1 font-semibold text-white hover:bg-slate-800 sm:min-h-0 sm:px-2.5 [.panel-dark_&]:bg-orange-600 [.panel-dark_&]:hover:bg-orange-500"
             >
               Listo
             </button>

@@ -22,9 +22,13 @@ export default function ImageUpload({ restaurantId, folder, value, onChange, lab
 
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1 block text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-200">{label}</span>
       <div className="flex items-center gap-3">
-        <div className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-slate-100 text-slate-400 ${round ? 'rounded-full' : 'rounded-xl'}`}>
+        <div
+          className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-slate-100 text-slate-400 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-400 ${
+            round ? 'rounded-full' : 'rounded-xl'
+          }`}
+        >
           {value ? <img src={value} alt="" className="h-full w-full object-cover" /> : <Icon name="image" className="h-8 w-8" />}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -33,8 +37,8 @@ export default function ImageUpload({ restaurantId, folder, value, onChange, lab
           {value && !disabled && <Button size="sm" variant="ghost" onClick={() => onChange(null)}>Quitar</Button>}
         </div>
       </div>
-      {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
-      <p className="mt-1 text-xs text-slate-500">JPG, PNG o WEBP. Se optimiza automáticamente.</p>
+      {err && <p className="mt-1 text-xs text-red-600 [.panel-dark_&]:text-rose-400">{err}</p>}
+      <p className="mt-1 text-xs text-slate-500 [.panel-dark_&]:text-slate-400">JPG, PNG o WEBP. Se optimiza automáticamente.</p>
     </div>
   )
 }

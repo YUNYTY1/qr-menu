@@ -48,10 +48,18 @@ function SheetAction({ icon, label, onClick, disabled, danger }: {
       disabled={disabled}
       onClick={onClick}
       className={`flex min-h-[52px] w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold transition active:scale-[0.99] disabled:opacity-40 ${
-        danger ? 'text-rose-600 active:bg-rose-50' : 'text-slate-700 active:bg-slate-100'
+        danger
+          ? 'text-rose-600 active:bg-rose-50 [.panel-dark_&]:text-rose-400 [.panel-dark_&]:active:bg-rose-950/50'
+          : 'text-slate-700 active:bg-slate-100 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:active:bg-slate-800'
       }`}
     >
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${danger ? 'bg-rose-50' : 'bg-slate-100 text-slate-600'}`}>
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+          danger
+            ? 'bg-rose-50 [.panel-dark_&]:bg-rose-950/60'
+            : 'bg-slate-100 text-slate-600 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-300'
+        }`}
+      >
         <Icon name={icon} className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -85,7 +93,6 @@ export default function ProductsPage() {
   const filtered = (data?.products ?? []).filter(
     (p) => (!cat || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))
   )
-  // Solo los productos publicados (activos) cuentan para el límite del plan
   const total = data?.products.length ?? 0
   const published = data?.products.filter((p) => p.is_published).length ?? 0
   const hiddenCount = total - published
@@ -148,7 +155,6 @@ export default function ProductsPage() {
     if (price === null) return setErr('El precio no es válido.')
     if (!form.category_id) return setErr('Selecciona una categoría. Si no tienes, crea una primero.')
 
-    // Publicar un producto oculto cuenta para el límite: avisar antes de intentar
     const wasPublished = form.id ? (data?.products.find((x) => x.id === form.id)?.is_published ?? false) : false
     if (form.is_published && !wasPublished && reached) {
       return setErr('Llegaste al límite de productos activos de tu plan. Oculta otro producto primero.')
@@ -229,7 +235,6 @@ export default function ProductsPage() {
   }
 
   function togglePublished(p: Product) {
-    // Publicar un producto oculto suma al límite del plan
     if (!p.is_published && reached) {
       toast('Llegaste al límite de productos activos. Oculta otro primero.', 'error')
       return Promise.resolve()
@@ -264,7 +269,7 @@ export default function ProductsPage() {
       />
 
       {reached && (
-        <p className="anim-pop-in mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="anim-pop-in mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 [.panel-dark_&]:border-amber-500/30 [.panel-dark_&]:bg-amber-950/50 [.panel-dark_&]:text-amber-200">
           Llegaste al límite de productos activos de tu plan. Oculta alguno para publicar otro, o contacta a Grupo Underty para ampliarlo.
         </p>
       )}
@@ -279,7 +284,7 @@ export default function ProductsPage() {
           action={
             <Link
               to={`/panel/${restaurant.id}/categories`}
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-orange-50 px-3.5 py-2 text-sm font-semibold text-orange-700 transition-all duration-150 hover:bg-orange-100 active:scale-95"
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-orange-50 px-3.5 py-2 text-sm font-semibold text-orange-700 transition-all duration-150 hover:bg-orange-100 active:scale-95 [.panel-dark_&]:bg-orange-500/15 [.panel-dark_&]:text-orange-300 [.panel-dark_&]:hover:bg-orange-500/25"
             >
               Ir a categorías →
             </Link>
@@ -289,8 +294,8 @@ export default function ProductsPage() {
 
       {data && data.categories.length > 0 && (
         <>
-          {/* Búsqueda y filtros: en celular, buscador + chips de categoría (sin el desplegable) */}
-          <div className="anim-fade-in mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
+          {/* Búsqueda y filtros */}
+          <div className="anim-fade-in mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
             <div className="grid gap-2.5 sm:grid-cols-[1fr_220px]">
               <Input
                 placeholder="Buscar plato o bebida…"
@@ -318,8 +323,8 @@ export default function ProductsPage() {
                 onClick={() => setCat('')}
                 className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition-all duration-150 active:scale-95 ${
                   cat === ''
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-slate-900 text-white shadow-xs [.panel-dark_&]:bg-orange-600'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-300 [.panel-dark_&]:hover:bg-slate-700'
                 }`}
               >
                 Todos ({data.products.length})
@@ -332,7 +337,7 @@ export default function ProductsPage() {
                   className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-semibold transition-all duration-150 active:scale-95 ${
                     cat === c.id
                       ? 'bg-orange-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-300 [.panel-dark_&]:hover:bg-slate-700'
                   }`}
                 >
                   {c.name}
@@ -355,16 +360,20 @@ export default function ProductsPage() {
               return (
                 <Card
                   key={p.id}
-                  className={`anim-pop-in group flex gap-3 rounded-2xl border border-slate-200/80 !p-3 shadow-xs transition-all duration-200 sm:gap-3.5 sm:!p-3.5 sm:hover:-translate-y-0.5 sm:hover:border-orange-200 sm:hover:shadow-md ${
+                  className={`anim-pop-in group flex gap-3 rounded-2xl border border-slate-200/80 !p-3 shadow-xs transition-all duration-200 sm:gap-3.5 sm:!p-3.5 sm:hover:-translate-y-0.5 sm:hover:border-orange-200 sm:hover:shadow-md [.panel-dark_&]:sm:hover:border-orange-500/40 ${
                     animId === p.id ? 'scale-[1.01] ring-2 ring-orange-400/70' : ''
-                  } ${!p.is_published || !p.is_available ? 'bg-slate-50/70' : 'bg-white'}`}
+                  } ${
+                    !p.is_published || !p.is_available
+                      ? 'bg-slate-50/70 [.panel-dark_&]:bg-[#0c1220]'
+                      : 'bg-white [.panel-dark_&]:bg-[#111827]'
+                  }`}
                 >
                   <button
                     type="button"
                     disabled={!canWrite}
                     onClick={() => openEdit(p)}
                     aria-label={`Editar ${p.name}`}
-                    className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 ring-1 ring-slate-200/70 transition-all duration-150 active:scale-95 disabled:cursor-default sm:h-24 sm:w-24 sm:group-hover:ring-orange-300"
+                    className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 ring-1 ring-slate-200/70 transition-all duration-150 active:scale-95 disabled:cursor-default sm:h-24 sm:w-24 sm:group-hover:ring-orange-300 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-500 [.panel-dark_&]:ring-slate-700/80 [.panel-dark_&]:sm:group-hover:ring-orange-500/50"
                   >
                     {p.image_url ? (
                       <img
@@ -385,15 +394,15 @@ export default function ProductsPage() {
                           type="button"
                           disabled={!canWrite}
                           onClick={() => openEdit(p)}
-                          className="line-clamp-2 w-full break-words text-left text-[15px] font-semibold leading-snug text-slate-900 transition-colors hover:text-orange-600 disabled:cursor-default"
+                          className="line-clamp-2 w-full break-words text-left text-[15px] font-semibold leading-snug text-slate-900 transition-colors hover:text-orange-600 disabled:cursor-default [.panel-dark_&]:text-slate-100 [.panel-dark_&]:hover:text-orange-400"
                         >
                           {p.name}
                         </button>
-                        <p className="truncate text-xs font-medium text-slate-500">
+                        <p className="truncate text-xs font-medium text-slate-500 [.panel-dark_&]:text-slate-400">
                           {catName.get(p.category_id)}
                         </p>
                       </div>
-                      <span className="shrink-0 whitespace-nowrap rounded-lg bg-orange-50 px-2 py-0.5 text-sm font-bold text-orange-700">
+                      <span className="shrink-0 whitespace-nowrap rounded-lg bg-orange-50 px-2 py-0.5 text-sm font-bold text-orange-700 [.panel-dark_&]:bg-orange-500/15 [.panel-dark_&]:text-orange-300">
                         {money(restaurant.currency, p.price)}
                       </span>
                     </div>
@@ -409,7 +418,7 @@ export default function ProductsPage() {
                       </div>
                     )}
 
-                    {/* Celular: interruptor Disponible/Agotado + editar + menú de más acciones */}
+                    {/* Celular */}
                     <div className="mt-auto flex items-center justify-between gap-2 pt-2 sm:hidden">
                       <button
                         type="button"
@@ -417,9 +426,9 @@ export default function ProductsPage() {
                         aria-checked={p.is_available}
                         disabled={!canWrite}
                         onClick={() => toggleAvailable(p)}
-                        className="flex min-h-[40px] min-w-0 items-center gap-2 rounded-lg pr-1 text-xs font-semibold text-slate-600 disabled:opacity-50"
+                        className="flex min-h-[40px] min-w-0 items-center gap-2 rounded-lg pr-1 text-xs font-semibold text-slate-600 disabled:opacity-50 [.panel-dark_&]:text-slate-300"
                       >
-                        <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${p.is_available ? 'bg-emerald-500' : 'bg-slate-300'}`}>
+                        <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${p.is_available ? 'bg-emerald-500' : 'bg-slate-300 [.panel-dark_&]:bg-slate-700'}`}>
                           <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${p.is_available ? 'translate-x-4' : ''}`} />
                         </span>
                         <span className="truncate">{p.is_available ? 'Disponible' : 'Agotado'}</span>
@@ -434,7 +443,7 @@ export default function ProductsPage() {
                       </div>
                     </div>
 
-                    {/* Tableta y escritorio: todas las acciones a la vista */}
+                    {/* Tableta y escritorio */}
                     <div className="mt-auto hidden flex-wrap items-center gap-1 pt-2.5 sm:flex">
                       <Button
                         size="sm"
@@ -472,7 +481,7 @@ export default function ProductsPage() {
                         label="Eliminar"
                         disabled={!canWrite}
                         onClick={() => setDel(p)}
-                        className="ml-auto text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        className="ml-auto text-slate-400 hover:bg-rose-50 hover:text-rose-600 [.panel-dark_&]:hover:bg-rose-950/60 [.panel-dark_&]:hover:text-rose-400"
                       >
                         <Icon name="trash" className="h-4 w-4" />
                       </IconButton>
@@ -485,7 +494,7 @@ export default function ProductsPage() {
         </>
       )}
 
-      {/* Hoja de acciones (solo se abre desde el celular) */}
+      {/* Hoja de acciones (celular) */}
       <Modal open={!!menuFor} onClose={() => setMenuFor(null)} title={menuFor?.name ?? ''}>
         {menuFor && (
           <div className="-mx-2 grid gap-1">
@@ -581,7 +590,7 @@ export default function ProductsPage() {
               value={form.image_url}
               onChange={(u) => setForm({ ...form, image_url: u })}
             />
-            <div className="flex flex-wrap gap-x-8 gap-y-1 rounded-xl bg-slate-50 p-3.5">
+            <div className="flex flex-wrap gap-x-8 gap-y-1 rounded-xl bg-slate-50 p-3.5 [.panel-dark_&]:bg-[#0b101d]">
               <Toggle
                 checked={form.is_available}
                 onChange={(v) => setForm({ ...form, is_available: v })}
@@ -595,11 +604,11 @@ export default function ProductsPage() {
             </div>
 
             {branches.length > 0 && (
-              <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 [.panel-dark_&]:text-slate-300">
                   Disponible en sucursales
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
                   Desmarca una sucursal si este producto se agotó o no se vende ahí.
                 </p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -608,7 +617,7 @@ export default function ProductsPage() {
                     return (
                       <label
                         key={b.id}
-                        className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 hover:border-orange-200"
+                        className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 hover:border-orange-200 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#111827] [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:border-orange-500/40"
                       >
                         <input
                           type="checkbox"
@@ -625,7 +634,7 @@ export default function ProductsPage() {
             )}
 
             {err && (
-              <p role="alert" className="anim-pop-in rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+              <p role="alert" className="anim-pop-in rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 [.panel-dark_&]:bg-rose-950/60 [.panel-dark_&]:text-rose-200">
                 {err}
               </p>
             )}

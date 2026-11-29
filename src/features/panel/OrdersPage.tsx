@@ -163,7 +163,7 @@ export default function OrdersPage() {
       />
 
       {/* Filtros */}
-      <div className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs">
+      <div className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
         <div className="grid gap-2.5 sm:grid-cols-[1fr_200px_200px]">
           <Input
             placeholder="Buscar por nombre del cliente…"
@@ -194,7 +194,7 @@ export default function OrdersPage() {
 
       {!loading && !error && (
         <>
-          <p className="mb-3 text-sm text-slate-500">
+          <p className="mb-3 text-sm text-slate-500 [.panel-dark_&]:text-slate-400">
             {count} {count === 1 ? 'pedido' : 'pedidos'}
             {branch !== 'all' && branch !== 'none' ? ` en ${branchName(branch)}` : ''}
           </p>
@@ -217,7 +217,7 @@ export default function OrdersPage() {
                     type="button"
                     onClick={() => setOpenId(open ? null : o.id)}
                     aria-expanded={open}
-                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left transition hover:bg-slate-50"
+                    className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left transition hover:bg-slate-50 [.panel-dark_&]:hover:bg-slate-800/60"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -228,17 +228,21 @@ export default function OrdersPage() {
                         <Pill tone="slate">{o.delivery_type === 'delivery' ? 'Delivery' : 'Recojo'}</Pill>
                         {STATUS_LABEL[o.status] && <Pill tone="amber">{STATUS_LABEL[o.status]}</Pill>}
                       </div>
-                      <p className="mt-1.5 truncate text-sm font-semibold text-slate-900">{o.customer_name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="mt-1.5 truncate text-sm font-semibold text-slate-900 [.panel-dark_&]:text-white">
+                        {o.customer_name}
+                      </p>
+                      <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
                         {fmtDateTime(o.created_at)} · {units} {units === 1 ? 'producto' : 'productos'} · {PAYMENT_LABELS[o.payment_method]}
                       </p>
                     </div>
-                    <p className="text-lg font-extrabold">{money(cur, Number(o.total))}</p>
+                    <p className="text-lg font-extrabold text-slate-900 [.panel-dark_&]:text-white">
+                      {money(cur, Number(o.total))}
+                    </p>
                   </button>
 
                   {open && (
-                    <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 p-4 text-sm">
-                      <ul className="space-y-1.5">
+                    <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 p-4 text-sm [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
+                      <ul className="space-y-1.5 text-slate-800 [.panel-dark_&]:text-slate-200">
                         {o.items.map((i, k) => (
                           <li key={`${i.id}-${k}`} className="flex justify-between gap-3">
                             <span className="min-w-0 truncate">{i.qty}x {prettyTitle(i.name)}</span>
@@ -246,20 +250,20 @@ export default function OrdersPage() {
                           </li>
                         ))}
                       </ul>
-                      <div className="space-y-1 border-t border-slate-200 pt-3 text-slate-700">
-                        {o.customer_phone && <p><span className="font-semibold">Teléfono:</span> {o.customer_phone}</p>}
+                      <div className="space-y-1 border-t border-slate-200 pt-3 text-slate-700 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:text-slate-300">
+                        {o.customer_phone && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Teléfono:</span> {o.customer_phone}</p>}
                         {o.delivery_type === 'delivery' && o.address && (
-                          <p><span className="font-semibold">Dirección:</span> {o.address}{o.reference ? ` (Ref: ${o.reference})` : ''}</p>
+                          <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Dirección:</span> {o.address}{o.reference ? ` (Ref: ${o.reference})` : ''}</p>
                         )}
                         {o.payment_method === 'efectivo' && o.cash_amount && (
-                          <p><span className="font-semibold">Paga con:</span> {cur} {o.cash_amount}</p>
+                          <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Paga con:</span> {cur} {o.cash_amount}</p>
                         )}
-                        {o.notes && <p><span className="font-semibold">Indicaciones:</span> {o.notes}</p>}
+                        {o.notes && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Indicaciones:</span> {o.notes}</p>}
                       </div>
                       <Link
                         to={`/pedido/${o.id}`}
                         target="_blank"
-                        className="inline-flex rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-700"
                       >
                         Ver comanda ↗
                       </Link>

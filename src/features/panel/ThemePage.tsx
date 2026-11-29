@@ -17,7 +17,7 @@ import { useRestaurant } from './RestaurantContext'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
-/** Dibujo esquemático de cada distribución, para elegirla a simple vista. */
+/** Dibujo esquemático de cada distribución, para elegirla a simple vista (conserva su propio preview). */
 function LayoutThumb({ id }: { id: Theme['layout'] }) {
   const a = 'fill-slate-300'
   const b = 'fill-slate-200'
@@ -218,7 +218,14 @@ function Editor({ data, canWrite, advanced, onSaved }: {
   }
 
   const optBtn = (active: boolean) =>
-    `overflow-hidden rounded-xl border text-center text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${active ? 'border-brand-500 ring-2 ring-brand-200' : 'border-slate-200 hover:border-slate-300'}`
+    `overflow-hidden rounded-xl border text-center text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+      active
+        ? 'border-brand-500 ring-2 ring-brand-200 [.panel-dark_&]:ring-brand-500/30'
+        : 'border-slate-200 hover:border-slate-300 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:hover:border-slate-600'
+    }`
+
+  const optionLabelClass =
+    'block bg-white px-1 py-1.5 text-slate-700 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-200'
 
   return (
     <div>
@@ -229,7 +236,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
           : 'Personaliza tu menú. La vista previa se actualiza al instante; nada se publica hasta que guardes.'}
         actions={
           isDirty ? (
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 [.panel-dark_&]:bg-amber-500/15 [.panel-dark_&]:text-amber-300">
               Sin guardar
             </span>
           ) : undefined
@@ -239,7 +246,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">
           <Card className="space-y-4">
-            <h2 className="font-semibold">Identidad</h2>
+            <h2 className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Identidad</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <ImageUpload restaurantId={restaurant.id} folder="logo" label="Logotipo" round maxSide={512} value={logo} onChange={setLogo} disabled={!canWrite} />
               <ImageUpload restaurantId={restaurant.id} folder="cover" label="Imagen de portada" maxSide={1600} value={cover} onChange={setCover} disabled={!canWrite} />
@@ -249,8 +256,12 @@ function Editor({ data, canWrite, advanced, onSaved }: {
 
           <Card className="space-y-5">
             <div>
-              <h2 className="font-semibold">Estilo avanzado</h2>
-              {!advanced && <p className="mt-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Disponible en el plan Profesional o superior.</p>}
+              <h2 className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Estilo avanzado</h2>
+              {!advanced && (
+                <p className="mt-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 [.panel-dark_&]:bg-amber-500/15 [.panel-dark_&]:text-amber-300">
+                  Disponible en el plan Profesional o superior.
+                </p>
+              )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <ColorField label="Color de la Card" value={theme.secondary_color} onChange={(v) => set('secondary_color', v)} disabled={lock} />
@@ -272,21 +283,21 @@ function Editor({ data, canWrite, advanced, onSaved }: {
               </Field>
 
               <div className="sm:col-span-2">
-                <p className="mb-1.5 text-sm font-medium text-slate-700">Distribución de productos</p>
+                <p className="mb-1.5 text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-300">Distribución de productos</p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Distribución de productos">
                   {LAYOUTS.map((x) => (
                     <button key={x.id} type="button" role="radio" aria-checked={theme.layout === x.id} disabled={lock}
                       onClick={() => set('layout', x.id)} className={optBtn(theme.layout === x.id)}>
                       <LayoutThumb id={x.id} />
-                      <span className="block bg-white px-1 py-1.5 text-slate-700">{x.label}</span>
+                      <span className={optionLabelClass}>{x.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <h3 className="text-sm font-semibold">Fondo del menú</h3>
+            <div className="space-y-3 border-t border-slate-100 pt-4 [.panel-dark_&]:border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-900 [.panel-dark_&]:text-white">Fondo del menú</h3>
               <Field label="Tipo de fondo">
                 <Select value={theme.bg_mode} disabled={lock} onChange={(e) => set('bg_mode', e.target.value as Theme['bg_mode'])}>
                   {BG_MODES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
@@ -302,7 +313,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
                   {GRADIENTS.map((g) => (
                     <button key={g.id} type="button" disabled={lock} onClick={() => set('bg_gradient', g.id)} className={optBtn(theme.bg_gradient === g.id)}>
                       <span className="block h-12" style={{ background: gradientCss(g) }} />
-                      <span className="block bg-white py-1 text-slate-700">{g.label}</span>
+                      <span className={optionLabelClass}>{g.label}</span>
                     </button>
                   ))}
                 </div>
@@ -315,18 +326,18 @@ function Editor({ data, canWrite, advanced, onSaved }: {
                     {TEXTURES.map((x) => (
                       <button key={x.id} type="button" disabled={lock} onClick={() => set('bg_texture', x.id)} className={optBtn(theme.bg_texture === x.id)}>
                         <span className="block h-12" style={{ backgroundColor: theme.bg_color, ...textureStyle(x.id, isDarkColor(theme.bg_color)) }} />
-                        <span className="block bg-white py-1 text-slate-700">{x.label}</span>
+                        <span className={optionLabelClass}>{x.label}</span>
                       </button>
                     ))}
                   </div>
                 </>
               )}
-              <p className="text-xs text-slate-500">El texto cambia solo a claro u oscuro para que siempre se lea bien sobre tu fondo.</p>
+              <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">El texto cambia solo a claro u oscuro para que siempre se lea bien sobre tu fondo.</p>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <div className="text-xs text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 [.panel-dark_&]:border-slate-800">
+                <div className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
                   {isDirty ? (
-                    <span className="font-medium text-amber-800">Tienes cambios pendientes por guardar.</span>
+                    <span className="font-medium text-amber-800 [.panel-dark_&]:text-amber-300">Tienes cambios pendientes por guardar.</span>
                   ) : (
                     <span>Todos los cambios están sincronizados.</span>
                   )}
@@ -337,7 +348,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
                       type="button"
                       disabled={busy}
                       onClick={discardChanges}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-800"
                     >
                       Descartar
                     </button>
@@ -349,9 +360,10 @@ function Editor({ data, canWrite, advanced, onSaved }: {
           </Card>
         </div>
 
+        {/* Vista previa en celular: mantiene intacta la representación del menú del cliente */}
         <div className="lg:sticky lg:top-6 lg:self-start">
-          <p className="mb-2 text-sm font-medium text-slate-600">Vista previa</p>
-          <div className="mx-auto h-[600px] w-full max-w-[340px] overflow-hidden rounded-[2rem] border-[8px] border-slate-900 bg-white shadow-2xl">
+          <p className="mb-2 text-sm font-medium text-slate-600 [.panel-dark_&]:text-slate-300">Vista previa</p>
+          <div className="mx-auto h-[600px] w-full max-w-[340px] overflow-hidden rounded-[2rem] border-[8px] border-slate-900 bg-white shadow-2xl [.panel-dark_&]:border-slate-700">
             <div className="h-full overflow-y-auto">
               <MenuView data={preview} slug={restaurant.slug} preview />
             </div>
