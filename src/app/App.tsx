@@ -52,7 +52,7 @@ export default function App() {
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/registro" element={<RegisterPage />} />
+            <Route path="/registro" element={<RegisterPage initialTab="register" />} />
             <Route path="/empezar" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
             <Route path="/m/:slug" element={<PublicMenuRoute />} />
             <Route path="/pedido/:id" element={<OrderTicketPage />} />

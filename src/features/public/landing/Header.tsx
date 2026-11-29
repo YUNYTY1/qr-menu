@@ -64,12 +64,15 @@ export function Header() {
         scrolled || open ? 'border-orange-100 bg-cream/80 shadow-md shadow-orange-900/5 backdrop-blur-md' : 'border-transparent bg-cream/95'
       }`}
     >
-      <div className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 transition-[padding] duration-300 ${scrolled ? 'py-2' : 'py-3.5'}`}>
-        <a href="#top" onClick={() => setOpen(false)} className="group flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-md shadow-accent/30 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110 group-active:scale-90 sm:h-10 sm:w-10">
-            <I n="fork" />
-          </span>
-          <span className="text-base font-extrabold tracking-tight max-[359px]:hidden sm:text-lg">Underty Menu</span>
+      <div className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 transition-[padding] duration-300 ${scrolled ? 'py-2' : 'py-2.5'}`}>
+        <a href="#top" onClick={() => setOpen(false)} className="group flex shrink-0 items-center">
+          <img
+            src="/landing/logo-underty.png"
+            alt="TuCartaPe By Underty"
+            className={`w-auto object-contain transition-all duration-300 group-hover:scale-105 active:scale-95 ${
+              scrolled ? 'h-12 sm:h-14' : 'h-14 sm:h-16'
+            }`}
+          />
         </a>
 
         <nav className="flex items-center gap-1 text-sm font-medium sm:gap-2">

@@ -14,7 +14,7 @@ async function optimize(file: File, maxSide: number): Promise<Blob> {
     c.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo procesar la imagen'))), 'image/webp', 0.82))
 }
 
-export type AssetFolder = 'logo' | 'cover' | 'products' | 'categories' | 'promotions'
+export type AssetFolder = 'logo' | 'cover' | 'products' | 'categories' | 'promotions' | 'branches'
 
 /** Valida, optimiza (WebP, máx. 1280 px por defecto) y sube la imagen. Devuelve la URL pública. */
 export async function uploadImage(restaurantId: string, file: File, folder: AssetFolder, maxSide = 1280): Promise<string> {

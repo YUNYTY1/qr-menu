@@ -83,6 +83,7 @@ export interface Branch {
   map_location?: string | null
   phone: string | null
   whatsapp: string | null
+  image_url?: string | null
   is_active: boolean
 }
 

@@ -122,12 +122,12 @@ export default function ChooseProductsGate() {
         <p className="mt-1">
           Los demás se ocultan, pero <strong>no se borran</strong>: si luego subes de plan, vuelven a estar disponibles.
         </p>
-        {deadlineTxt && !expired && (
-          <p className="mt-1">
-            Si no eliges antes del <strong>{deadlineTxt}</strong>, ocultaremos automáticamente los últimos
-            productos de tu carta.
-          </p>
-        )}
+        <p className="mt-1">
+          Mientras no elijas, tu carta pública muestra solo los primeros {max} productos.
+          {deadlineTxt && !expired && (
+            <> Si no eliges antes del <strong>{deadlineTxt}</strong>, el resto se ocultará definitivamente.</>
+          )}
+        </p>
         {expired && (
           <p className="mt-1">
             El plazo ya terminó. Confirma tu selección ahora; si no, el sistema ocultará los últimos productos
@@ -167,9 +167,8 @@ export default function ChooseProductsGate() {
                 return (
                   <label
                     key={p.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-2.5 transition ${
-                      on ? 'border-orange-300 bg-orange-50/60' : 'border-slate-200 bg-white'
-                    } ${blocked ? 'cursor-not-allowed opacity-50' : 'hover:border-orange-200'}`}
+                    className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-2.5 transition ${on ? 'border-orange-300 bg-orange-50/60' : 'border-slate-200 bg-white'
+                      } ${blocked ? 'cursor-not-allowed opacity-50' : 'hover:border-orange-200'}`}
                   >
                     <input
                       type="checkbox"

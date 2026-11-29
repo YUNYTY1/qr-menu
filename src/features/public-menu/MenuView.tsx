@@ -259,12 +259,67 @@ function Inner({ data, slug, preview }: Props) {
 
         {branches.length > 1 && (
           <div className="mx-auto mt-5 max-w-4xl px-4">
-            <p className="mb-1 text-xs font-medium text-[var(--muted)]">Sucursal</p>
-            <div className="flex flex-wrap gap-2">
-              {branches.map((b) => (
-                <button key={b.id} onClick={() => chooseBranch(b.id)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${b.id === branch?.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]' : 'border-[var(--card-border)] bg-[var(--surface)] text-[var(--card-text)]'}`}>{b.name}</button>
-              ))}
+            <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-3 text-[var(--card-text)] shadow-xs">
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--card-muted)]">
+                  Elige tu sucursal
+                </span>
+                {branch && (
+                  <span className="truncate text-xs font-semibold text-[var(--primary)]">
+                    {branch.name}
+                  </span>
+                )}
+              </div>
+
+              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                {branches.map((b) => {
+                  const selectedBranch = b.id === branch?.id
+                  const thumb = b.image_url || r.logo_url
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => chooseBranch(b.id)}
+                      aria-pressed={selectedBranch}
+                      className={`flex shrink-0 items-center gap-2.5 rounded-xl border p-1.5 pr-3 text-left transition active:scale-[0.98] ${
+                        selectedBranch
+                          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
+                          : 'border-[var(--card-border)] bg-[var(--secondary)]/40 text-[var(--card-text)] hover:border-[var(--primary)]/50'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-bold ${
+                          selectedBranch
+                            ? 'bg-white/20 text-[var(--on-primary)]'
+                            : 'bg-[var(--secondary)] text-[var(--primary)]'
+                        }`}
+                      >
+                        {thumb ? (
+                          <img src={thumb} alt={b.name} loading="lazy" className="h-full w-full object-cover" />
+                        ) : (
+                          b.name.charAt(0).toUpperCase()
+                        )}
+                      </span>
+                      <span className="whitespace-nowrap text-xs font-semibold">{b.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {branch?.address && (
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--card-border)] pt-2 px-1 text-xs text-[var(--card-muted)]">
+                  <a
+                    href={preview ? undefined : mapsUrlFor(branch.map_location || null, branch.address, r.city)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-w-0 items-center gap-1.5 transition hover:text-[var(--primary)]"
+                  >
+                    <Icon name="location" className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+                    <span className="truncate">{branch.address}</span>
+                    <Icon name="external" className="h-3 w-3 shrink-0 opacity-60" />
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         )}

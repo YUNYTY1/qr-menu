@@ -10,9 +10,18 @@ import { Card, EmptyState, ErrorBox, PageLoader, Pill, useToast } from '@/compon
 import { Field, Input, Toggle } from '@/components/ui/Form'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import Icon from '@/components/ui/Icon'
+import ImageUpload from '@/components/ui/ImageUpload'
 import { useRestaurant } from './RestaurantContext'
 
-const blank = { name: '', address: '', map_location: '', phone: '', whatsapp: '', is_active: true }
+const blank = {
+  name: '',
+  address: '',
+  map_location: '',
+  phone: '',
+  whatsapp: '',
+  image_url: null as string | null,
+  is_active: true,
+}
 
 export default function BranchesManager() {
   const { restaurant, canWrite, limits, isSuperadmin } = useRestaurant()
@@ -48,6 +57,7 @@ export default function BranchesManager() {
         map_location: edit.map_location.trim() || null,
         phone: edit.phone.trim() || null,
         whatsapp: edit.whatsapp.trim() || null,
+        image_url: edit.image_url || null,
         is_active: edit.is_active,
       }
       if (edit.id) await unwrap(supabase.from('branches').update(row).eq('id', edit.id))
@@ -98,6 +108,15 @@ export default function BranchesManager() {
       <div className="divide-y divide-slate-100">
         {data?.map((b) => (
           <div key={b.id} className="flex items-center gap-3 py-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-500">
+              {b.image_url ? (
+                <img src={b.image_url} alt={b.name} className="h-full w-full object-cover" />
+              ) : restaurant.logo_url ? (
+                <img src={restaurant.logo_url} alt={b.name} className="h-full w-full object-cover" />
+              ) : (
+                b.name.charAt(0).toUpperCase()
+              )}
+            </div>
             <div className="min-w-0 flex-1">
               <p className="font-medium">
                 {b.name} {!b.is_active && <Pill>Inactiva</Pill>}
@@ -109,7 +128,16 @@ export default function BranchesManager() {
               disabled={!canWrite}
               onClick={() => {
                 setErr(null)
-                setEdit({ name: b.name, address: b.address ?? '', map_location: b.map_location ?? '', phone: b.phone ?? '', whatsapp: b.whatsapp ?? '', is_active: b.is_active, id: b.id })
+                setEdit({
+                  name: b.name,
+                  address: b.address ?? '',
+                  map_location: b.map_location ?? '',
+                  phone: b.phone ?? '',
+                  whatsapp: b.whatsapp ?? '',
+                  image_url: b.image_url ?? null,
+                  is_active: b.is_active,
+                  id: b.id,
+                })
               }}
             >
               <Icon name="edit" />
@@ -134,6 +162,14 @@ export default function BranchesManager() {
       >
         {edit && (
           <>
+            <ImageUpload
+              restaurantId={restaurant.id}
+              folder="branches"
+              label="Foto de la sucursal (opcional)"
+              value={edit.image_url}
+              onChange={(url) => setEdit({ ...edit, image_url: url })}
+              disabled={!canWrite || busy}
+            />
             <Field label="Nombre">
               <Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} maxLength={120} />
             </Field>

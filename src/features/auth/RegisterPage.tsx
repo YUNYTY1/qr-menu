@@ -4,7 +4,6 @@ import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { errMsg } from '@/lib/errors'
 import { isEmail } from '@/lib/validators'
 import { Button } from '@/components/ui/Button'
-import Icon from '@/components/ui/Icon'
 import { useAuth } from './AuthContext'
 
 type AuthTab = 'login' | 'register'
@@ -74,8 +73,19 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordBusy, setPasswordBusy] = useState(false)
 
+  // Recuperar contraseña con código enviado al correo
+  const [resetStep, setResetStep] = useState(false)
+  const [resetCode, setResetCode] = useState('')
+  const [recoveryVerified, setRecoveryVerified] = useState(false)
+  const [resetBusy, setResetBusy] = useState(false)
+
   const needsGoogleOtp = Boolean(
-    !loading && session && profile && !profile.is_superadmin && !profile.otp_verified,
+    !loading &&
+      session &&
+      profile &&
+      !profile.is_superadmin &&
+      !profile.otp_verified &&
+      !resetStep,
   )
 
   useEffect(() => {
@@ -130,6 +140,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
   // Cuando la cuenta ya está verificada se va al inicio, salvo que falte crear la contraseña
   if (
     !passwordStep &&
+    !resetStep &&
     !loading &&
     session &&
     profile &&
@@ -151,6 +162,9 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
     setOtpCode('')
     setOtpAttempts(0)
     setShowPassword(false)
+    setResetStep(false)
+    setResetCode('')
+    setRecoveryVerified(false)
   }
 
   async function submit(e: FormEvent) {
@@ -254,17 +268,22 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
       return
     }
 
-    // mode === 'forgot'
+    // mode === 'forgot': enviamos un código al correo (sin enlace)
     setBusy(true)
     try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      })
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail)
       if (resetError) {
         setError(errMsg(resetError))
         return
       }
-      setInfo('Si el correo está registrado, recibirás un enlace para crear una nueva contraseña.')
+      setNewPassword('')
+      setConfirmPassword('')
+      setResetCode('')
+      setOtpAttempts(0)
+      setRecoveryVerified(false)
+      setResendCooldown(60)
+      setResetStep(true)
+      setInfo(`Si el correo está registrado, te enviamos un código de ${OTP_LENGTH} dígitos.`)
     } catch (err) {
       setError(errMsg(err))
     } finally {
@@ -365,6 +384,119 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
     }
   }
 
+  async function handleResetPassword(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setInfo(null)
+
+    const token = resetCode.replace(/\D/g, '')
+    if (!recoveryVerified) {
+      if (otpAttempts >= MAX_OTP_ATTEMPTS) {
+        return setError('Has superado el límite de intentos. Solicita un código nuevo.')
+      }
+      if (token.length !== OTP_LENGTH) {
+        return setError(`Ingresa el código completo de ${OTP_LENGTH} dígitos que llegó a tu correo.`)
+      }
+    }
+    // Validamos la contraseña ANTES de usar el código, para no gastarlo por un error de formato
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return setError(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`)
+    }
+    if (newPassword !== confirmPassword) {
+      return setError('Las contraseñas no coinciden.')
+    }
+
+    setResetBusy(true)
+    try {
+      const cleanEmail = email.trim().toLowerCase()
+
+      if (!recoveryVerified) {
+        const { error: otpError } = await supabase.auth.verifyOtp({
+          email: cleanEmail,
+          token,
+          type: 'recovery',
+        })
+        if (otpError) {
+          const nextAttempts = otpAttempts + 1
+          setOtpAttempts(nextAttempts)
+          const restantes = Math.max(0, MAX_OTP_ATTEMPTS - nextAttempts)
+          const baseMsg = /expired|invalid|token/i.test(otpError.message)
+            ? 'El código es incorrecto o ya venció.'
+            : errMsg(otpError)
+          setError(
+            restantes > 0
+              ? `${baseMsg} Te quedan ${restantes} ${restantes === 1 ? 'intento' : 'intentos'}.`
+              : 'Has superado el límite de intentos. Solicita un código nuevo.',
+          )
+          return
+        }
+        setRecoveryVerified(true)
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+      if (updateError) {
+        setError(errMsg(updateError))
+        return
+      }
+
+      // Quien recibe el código en su correo ya demostró que es suyo
+      try {
+        await supabase.rpc('mark_my_otp_verified')
+      } catch {
+        // ignorar
+      }
+      await refresh()
+
+      setResetStep(false)
+      setRecoveryVerified(false)
+      setResetCode('')
+      setNewPassword('')
+      setConfirmPassword('')
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(errMsg(err))
+    } finally {
+      setResetBusy(false)
+    }
+  }
+
+  async function handleResendResetCode() {
+    if (resendCooldown > 0 || resendBusy || recoveryVerified) return
+    setError(null)
+    setInfo(null)
+    setResendBusy(true)
+    try {
+      const { error: resendError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+      )
+      if (resendError) {
+        setError(errMsg(resendError))
+        return
+      }
+      setResetCode('')
+      setOtpAttempts(0)
+      setResendCooldown(60)
+      setInfo('Te enviamos un nuevo código a tu correo.')
+    } catch (err) {
+      setError(errMsg(err))
+    } finally {
+      setResendBusy(false)
+    }
+  }
+
+  async function leaveResetStep() {
+    // Si ya validó el código tiene una sesión abierta: la cerramos para no dejarla a medias
+    if (recoveryVerified) await signOut()
+    setResetStep(false)
+    setResetCode('')
+    setRecoveryVerified(false)
+    setNewPassword('')
+    setConfirmPassword('')
+    setOtpAttempts(0)
+    setError(null)
+    setInfo(null)
+  }
+
   async function handleResendCode() {
     if (resendCooldown > 0 || resendBusy) return
     setError(null)
@@ -432,12 +564,13 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
         <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-brand-500/20 blur-3xl" />
         <Link
           to="/"
-          className="relative inline-flex w-fit items-center gap-3 transition hover:opacity-85"
+          className="relative inline-flex w-fit items-center transition hover:scale-[1.02]"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600">
-            <Icon name="product" />
-          </div>
-          <span className="text-lg font-bold">Underty Menu</span>
+          <img
+            src="/landing/logo-underty.png"
+            alt="TuCartaPe By Underty"
+            className="h-20 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+          />
         </Link>
         <div className="relative">
           <h2 className="text-4xl font-bold leading-tight">
@@ -449,7 +582,8 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
             Administra productos, precios, promociones y tu código QR desde un solo panel.
           </p>
         </div>
-        <p className="relative text-sm text-slate-400">Grupo Underty</p>
+        <p className="relative text-sm text-slate-400">UNDERTY</p>
+        
       </div>
 
       {/* Columna derecha unificada */}
@@ -570,6 +704,151 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
                 </button>
               </div>
             </div>
+          ) : resetStep ? (
+            <div className="rounded-3xl bg-[#fbf5ee]/95 p-7 shadow-[0_14px_34px_-18px_rgba(107,68,35,0.28)]">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#fae6d5] text-[#f05a1a]">
+                <svg
+                  className="h-6 w-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </div>
+              <h1 className="text-center text-2xl font-extrabold text-slate-900">
+                Cambia tu contraseña
+              </h1>
+              <p className="mt-2 text-center text-sm text-slate-600">
+                Escribe el código de {OTP_LENGTH} dígitos que enviamos a <strong>{email.trim()}</strong> y
+                tu nueva contraseña.
+              </p>
+
+              <form onSubmit={handleResetPassword} className="mt-6 space-y-4">
+                <div>
+                  <label
+                    htmlFor="reset-code"
+                    className="mb-1.5 block text-center text-xs font-semibold uppercase tracking-wider text-slate-600"
+                  >
+                    Código de verificación
+                  </label>
+                  <input
+                    id="reset-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={OTP_LENGTH}
+                    autoFocus
+                    disabled={recoveryVerified}
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
+                    placeholder={'0'.repeat(OTP_LENGTH)}
+                    className="h-14 w-full rounded-xl border border-[#f05a1a] bg-white px-4 text-center font-mono text-xl font-bold tracking-[0.28em] text-slate-900 placeholder:text-slate-300 shadow-[0_0_0_3px_rgba(240,90,26,0.12)] focus:border-[#f05a1a] focus:outline-none disabled:bg-slate-100 disabled:opacity-70"
+                  />
+                  {recoveryVerified && (
+                    <p className="mt-1.5 text-center text-xs font-medium text-emerald-700">
+                      Código verificado. Falta guardar tu nueva contraseña.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reset-password"
+                    className="mb-1.5 block text-sm font-semibold text-slate-800"
+                  >
+                    Nueva contraseña
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      id="reset-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
+                      className="h-12 w-full rounded-xl border border-slate-200/90 bg-white pl-4 pr-24 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#f05a1a] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                    >
+                      {showPassword ? 'Ocultar' : 'Mostrar'}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reset-confirm"
+                    className="mb-1.5 block text-sm font-semibold text-slate-800"
+                  >
+                    Repite tu nueva contraseña
+                  </label>
+                  <input
+                    id="reset-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Escríbela otra vez"
+                    className="h-12 w-full rounded-xl border border-slate-200/90 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#f05a1a] focus:outline-none"
+                  />
+                </div>
+
+                {error && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                  >
+                    {error}
+                  </p>
+                )}
+                {info && (
+                  <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                    {info}
+                  </p>
+                )}
+
+                <Button
+                  type="submit"
+                  loading={resetBusy}
+                  disabled={!recoveryVerified && otpAttempts >= MAX_OTP_ATTEMPTS}
+                  className="h-12 w-full rounded-xl bg-[#f05a1a] text-sm font-semibold text-white shadow-[0_8px_20px_-6px_rgba(240,90,26,0.65)] transition hover:bg-[#dc4e12]"
+                >
+                  Cambiar contraseña
+                </Button>
+              </form>
+
+              <div className="mt-5 flex flex-col items-center gap-2 text-xs text-slate-600">
+                {!recoveryVerified && (
+                  <button
+                    type="button"
+                    disabled={resendCooldown > 0 || resendBusy}
+                    onClick={handleResendResetCode}
+                    className="font-bold text-[#f05a1a] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {resendBusy
+                      ? 'Enviando código...'
+                      : resendCooldown > 0
+                        ? `Reenviar código en ${resendCooldown}s`
+                        : 'Reenviar código'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={leaveResetStep}
+                  className="text-slate-500 hover:text-slate-800 hover:underline"
+                >
+                  Volver a iniciar sesión
+                </button>
+              </div>
+            </div>
           ) : verifyStep ? (
             <div className="rounded-3xl bg-[#fbf5ee]/95 p-7 shadow-[0_14px_34px_-18px_rgba(107,68,35,0.28)]">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#fae6d5] text-[#f05a1a]">
@@ -675,14 +954,12 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
           ) : (
             <>
               <div className="flex flex-col items-center text-center">
-                <div className="flex w-full max-w-[240px] items-center justify-center rounded-3xl bg-[#fbf5ee]/90 px-6 py-5 shadow-[0_14px_34px_-18px_rgba(107,68,35,0.28)]">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#fae6d5] p-3 ring-4 ring-[#f05a1a]/10">
-                    <img
-                      src="/logo.png"
-                      alt="Logo"
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
+                <div className="flex w-full max-w-[300px] items-center justify-center rounded-3xl bg-[#fbf5ee]/90 px-6 py-4 shadow-[0_14px_34px_-18px_rgba(107,68,35,0.28)]">
+                  <img
+                    src="/landing/logo-underty.png"
+                    alt="TuCartaPe By Underty"
+                    className="h-28 w-auto object-contain sm:h-32"
+                  />
                 </div>
 
                 <div
@@ -732,7 +1009,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
                       ? plan
                         ? `Empieza gratis · Plan seleccionado: ${plan}`
                         : 'Empieza gratis. Sin tarjeta.'
-                      : 'Te enviaremos un enlace a tu correo.'}
+                      : 'Te enviaremos un código a tu correo.'}
                 </p>
               </div>
 
@@ -912,7 +1189,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
                     ? 'Iniciar sesión'
                     : mode === 'register'
                       ? 'Crear cuenta'
-                      : 'Enviar enlace'}
+                      : 'Enviar código'}
                 </Button>
 
                 {mode !== 'register' && (
