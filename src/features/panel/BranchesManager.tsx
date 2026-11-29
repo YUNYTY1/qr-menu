@@ -43,6 +43,7 @@ export default function BranchesManager() {
   async function save() {
     if (!edit) return
     setErr(null)
+    if (noExtraBranches) return setErr('Tu plan actual no permite gestionar sucursales adicionales.')
     if (!edit.id && reached) return setErr('Has alcanzado el límite de sucursales de tu plan.')
     if (edit.name.trim().length < 2) return setErr('Ingresa el nombre de la sucursal.')
     if (edit.whatsapp && !isPhone(edit.whatsapp)) return setErr('WhatsApp inválido.')
@@ -94,8 +95,11 @@ export default function BranchesManager() {
       </div>
 
       {noExtraBranches && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-600">
-          Las sucursales adicionales están disponibles desde el plan <strong>Profesional</strong>. Si tienes más de una sede y quieres recibir pedidos por sucursal, mejora tu plan.
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+          Las sucursales adicionales están disponibles desde el plan <strong>Profesional</strong>.
+          {count > 0
+            ? ' Tus sucursales anteriores están guardadas, pero permanecen ocultas en la carta y bloqueadas hasta que actualices tu plan.'
+            : ' Si tienes más de una sede y quieres recibir pedidos por sucursal, mejora tu plan.'}
         </div>
       )}
 
@@ -106,47 +110,56 @@ export default function BranchesManager() {
       )}
 
       <div className="divide-y divide-slate-100">
-        {data?.map((b) => (
-          <div key={b.id} className="flex items-center gap-3 py-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-500">
-              {b.image_url ? (
-                <img src={b.image_url} alt={b.name} className="h-full w-full object-cover" />
-              ) : restaurant.logo_url ? (
-                <img src={restaurant.logo_url} alt={b.name} className="h-full w-full object-cover" />
-              ) : (
-                b.name.charAt(0).toUpperCase()
+        {data?.map((b, idx) => {
+          const lockedByPlan = noExtraBranches || (!isSuperadmin && max >= 0 && idx >= max)
+          return (
+            <div key={b.id} className={`flex items-center gap-3 py-3 ${lockedByPlan ? 'opacity-60' : ''}`}>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-500">
+                {b.image_url ? (
+                  <img src={b.image_url} alt={b.name} className="h-full w-full object-cover" />
+                ) : restaurant.logo_url ? (
+                  <img src={restaurant.logo_url} alt={b.name} className="h-full w-full object-cover" />
+                ) : (
+                  b.name.charAt(0).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                  <span>{b.name}</span>
+                  {lockedByPlan && <Pill>Oculta por plan</Pill>}
+                  {!lockedByPlan && !b.is_active && <Pill>Inactiva</Pill>}
+                </p>
+                <p className="truncate text-sm text-slate-500">{[b.address, b.whatsapp].filter(Boolean).join(' · ')}</p>
+              </div>
+              {!lockedByPlan && (
+                <>
+                  <IconButton
+                    label="Editar"
+                    disabled={!canWrite}
+                    onClick={() => {
+                      setErr(null)
+                      setEdit({
+                        name: b.name,
+                        address: b.address ?? '',
+                        map_location: b.map_location ?? '',
+                        phone: b.phone ?? '',
+                        whatsapp: b.whatsapp ?? '',
+                        image_url: b.image_url ?? null,
+                        is_active: b.is_active,
+                        id: b.id,
+                      })
+                    }}
+                  >
+                    <Icon name="edit" />
+                  </IconButton>
+                  <IconButton label="Eliminar" disabled={!canWrite} onClick={() => setDel(b)}>
+                    <Icon name="trash" />
+                  </IconButton>
+                </>
               )}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">
-                {b.name} {!b.is_active && <Pill>Inactiva</Pill>}
-              </p>
-              <p className="truncate text-sm text-slate-500">{[b.address, b.whatsapp].filter(Boolean).join(' · ')}</p>
-            </div>
-            <IconButton
-              label="Editar"
-              disabled={!canWrite}
-              onClick={() => {
-                setErr(null)
-                setEdit({
-                  name: b.name,
-                  address: b.address ?? '',
-                  map_location: b.map_location ?? '',
-                  phone: b.phone ?? '',
-                  whatsapp: b.whatsapp ?? '',
-                  image_url: b.image_url ?? null,
-                  is_active: b.is_active,
-                  id: b.id,
-                })
-              }}
-            >
-              <Icon name="edit" />
-            </IconButton>
-            <IconButton label="Eliminar" disabled={!canWrite} onClick={() => setDel(b)}>
-              <Icon name="trash" />
-            </IconButton>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       <Modal

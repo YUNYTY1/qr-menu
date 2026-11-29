@@ -38,7 +38,13 @@ function track(slug: string, args: { category?: string; product?: string; branch
 }
 
 function Inner({ data, slug, preview }: Props) {
-  const { restaurant: r, theme, branches, categories, products, promotions } = data
+  const { restaurant: r, theme, branches, categories, products, promotions, max_branches } = data
+  const visibleBranches = useMemo(() => {
+    if (max_branches === 0) return []
+    if (typeof max_branches === 'number' && max_branches > 0) return branches.slice(0, max_branches)
+    return branches
+  }, [branches, max_branches])
+
   const cart = useCart()
   const [activeCat, setActiveCat] = useState<string | null>(null)
   const [selected, setSelected] = useState<Product | null>(null)
@@ -48,7 +54,7 @@ function Inner({ data, slug, preview }: Props) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [closedToast, setClosedToast] = useState(false)
   const [query, setQuery] = useState('')
-  const [branchId, setBranchId] = useState<string | null>(branches[0]?.id ?? null)
+  const [branchId, setBranchId] = useState<string | null>(visibleBranches[0]?.id ?? null)
   const favKey = `underty-fav-${slug}`
   const [favs, setFavs] = useState<string[]>(() => {
     if (preview) return []
@@ -91,7 +97,7 @@ function Inner({ data, slug, preview }: Props) {
   }, [closedToast])
 
   const cats = categories.filter((c) => products.some((p) => p.category_id === c.id))
-  const branch: Branch | undefined = branches.find((b) => b.id === branchId) ?? branches[0]
+  const branch: Branch | undefined = visibleBranches.find((b) => b.id === branchId) ?? visibleBranches[0]
   const contact = branch?.whatsapp || r.whatsapp
   const address = branch?.address || r.address
   // Ubicación exacta de la sucursal elegida; si la sucursal tiene dirección propia pero no pin, se busca por su dirección
@@ -257,7 +263,7 @@ function Inner({ data, slug, preview }: Props) {
           </div>
         )}
 
-        {branches.length > 1 && (
+        {visibleBranches.length > 1 && (
           <div className="mx-auto mt-5 max-w-4xl px-4">
             <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-3 text-[var(--card-text)] shadow-xs">
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
@@ -272,7 +278,7 @@ function Inner({ data, slug, preview }: Props) {
               </div>
 
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                {branches.map((b) => {
+                {visibleBranches.map((b) => {
                   const selectedBranch = b.id === branch?.id
                   const thumb = b.image_url || r.logo_url
                   return (
@@ -475,7 +481,7 @@ function Inner({ data, slug, preview }: Props) {
           restaurantId={r.id}
           restaurant={r.name}
           cur={cur}
-          branches={branches}
+          branches={visibleBranches}
           branchId={branch?.id ?? null}
           onBranch={chooseBranch}
           phone={contact}

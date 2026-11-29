@@ -163,6 +163,7 @@ export interface PublicMenuData {
   categories: Category[]
   products: Product[]
   promotions: Promotion[]
+  max_branches?: number
 }
 
 export type PublicMenuResponse =
