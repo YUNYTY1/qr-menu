@@ -67,7 +67,7 @@ export default function PlanPage() {
   const [showManual, setShowManual] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
-  const [busy, setBusy] = useState<'mp' | 'manual' | null>(null)
+  const [busy, setBusy] = useState<'mp' | 'manual' | 'upgrade' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (data?.sub && !planId) setPlanId(data.sub.plan_id) }, [data, planId])
@@ -81,9 +81,10 @@ export default function PlanPage() {
   }, [pago]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!data?.sub) return
-    const st = effStatus(data.sub)
-    if (lastStatus.current && lastStatus.current !== st) reloadCtx()
-    lastStatus.current = st
+    // Se recarga el panel cuando cambia el estado O el plan (por ejemplo, tras una mejora)
+    const key = `${effStatus(data.sub)}|${data.sub.plan_id}`
+    if (lastStatus.current && lastStatus.current !== key) reloadCtx()
+    lastStatus.current = key
   }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading && !data) return <PageLoader />
@@ -100,6 +101,12 @@ export default function PlanPage() {
   const contact = settings.contact_whatsapp ? cleanPhone(settings.contact_whatsapp) : null
   const gridCols = plans.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
 
+  // Mejora de plan: primer plan más caro que el actual (los planes vienen ordenados por precio)
+  const upgradeTarget = current ? plans.find((p) => Number(p.price) > Number(current.price)) : undefined
+  const upgradeCost =
+    current && upgradeTarget ? Math.round((Number(upgradeTarget.price) - Number(current.price)) * 100) / 100 : 0
+  const canUpgrade = !!upgradeTarget && upgradeCost > 0 && status === 'activo' && !!sub?.end_date && !isSuperadmin
+
   async function payMP() {
     if (!chosen) return
     setBusy('mp')
@@ -111,6 +118,26 @@ export default function PlanPage() {
           months,
           menu_setup: setupMenu,
           extra_amount: setupFee,
+        },
+      })
+      if (error) {
+        let msg = errMsg(error)
+        if (error instanceof FunctionsHttpError) { try { msg = (await error.context.json()).error ?? msg } catch { /* */ } }
+        throw new Error(msg)
+      }
+      window.location.href = res.url
+    } catch (e) { toast(errMsg(e), 'error'); setBusy(null) }
+  }
+
+  async function payUpgrade() {
+    if (!upgradeTarget) return
+    setBusy('upgrade')
+    try {
+      const { data: res, error } = await supabase.functions.invoke('create-checkout', {
+        body: {
+          restaurant_id: restaurant.id,
+          plan_id: upgradeTarget.id,
+          kind: 'upgrade',
         },
       })
       if (error) {
@@ -170,6 +197,34 @@ export default function PlanPage() {
           <p className="max-w-xs text-sm text-amber-700">Tu menú público no se muestra. Paga tu plan para reactivarlo; tus datos están guardados.</p>
         )}
       </Card>
+
+      {canUpgrade && upgradeTarget && current && sub?.end_date && (
+        <Card className="border-brand-200 bg-brand-50/60">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">Mejora tu plan ahora</p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                Pasa a {upgradeTarget.name} por solo {money('S/', upgradeCost)}
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                Es un pago único. Tu plan sigue venciendo el {fmtDate(sub.end_date)} y, cuando renueves,
+                pagarás el precio de {upgradeTarget.name}.
+              </p>
+              <p className="mt-2 text-xs text-slate-500">{planFeatures(upgradeTarget).join(' · ')}</p>
+            </div>
+            {settings.mp_enabled ? (
+              <Button loading={busy === 'upgrade'} onClick={payUpgrade}>
+                💳 Mejorar por {money('S/', upgradeCost)}
+              </Button>
+            ) : (
+              <p className="max-w-[16rem] text-sm text-slate-600">
+                Para mejorar tu plan, escríbenos
+                {contact ? <> por <a className="font-semibold text-brand-700 underline" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''} y lo activamos.
+              </p>
+            )}
+          </div>
+        </Card>
+      )}
 
       {isSuperadmin && <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-600">Estás viendo esto como Grupo Underty. Los pagos de clientes se aprueban desde “Pagos”.</p>}
 
@@ -287,15 +342,18 @@ export default function PlanPage() {
         <Card>
           <h2 className="mb-3 font-semibold">Mis pagos</h2>
           <div className="divide-y divide-slate-100">
-            {orders.map((o) => (
-              <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                <div>
-                  <p className="font-medium">{money('S/', Number(o.amount))} · {monthsLabel(o.months)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Yape / transferencia'}</p>
-                  <p className="text-xs text-slate-500">{fmtDate(o.created_at)}{o.review_note ? ` · ${o.review_note}` : ''}</p>
+            {orders.map((o) => {
+              const isUpgrade = (o as { kind?: string }).kind === 'upgrade'
+              return (
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                  <div>
+                    <p className="font-medium">{money('S/', Number(o.amount))} · {isUpgrade ? 'Mejora de plan' : monthsLabel(o.months)} · {o.provider === 'mercadopago' ? 'Tarjeta' : 'Yape / transferencia'}</p>
+                    <p className="text-xs text-slate-500">{fmtDate(o.created_at)}{o.review_note ? ` · ${o.review_note}` : ''}</p>
+                  </div>
+                  <Pill tone={orderTone[o.status]}>{orderLabel[o.status]}</Pill>
                 </div>
-                <Pill tone={orderTone[o.status]}>{orderLabel[o.status]}</Pill>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </Card>
       )}

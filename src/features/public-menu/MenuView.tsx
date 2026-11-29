@@ -177,7 +177,7 @@ function Inner({ data, slug, preview }: Props) {
 
         {/* Tarjeta del local */}
         <div className={`relative mx-auto max-w-4xl px-4 ${rs('-mt-8', 'sm:-mt-12')}`}>
-          <div className="rounded-3xl bg-[var(--surface)] p-4 text-[var(--card-text)] shadow-xl">
+          <div className="rounded-3xl bg-[var(--info-card-bg)] p-4 text-[var(--info-card-text)] shadow-xl">
             {/* Cabecera: logo + nombre + estado */}
             <div className="flex items-center gap-3.5">
               <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--secondary)] text-3xl font-bold text-[var(--primary)] ${rs('h-16 w-16', 'sm:h-24 sm:w-24')}`}
@@ -193,13 +193,13 @@ function Inner({ data, slug, preview }: Props) {
                     </span>
                   )}
                 </div>
-                {subtitle && <p className="mt-0.5 text-sm text-[var(--card-muted)]">{subtitle}</p>}
+                {subtitle && <p className="mt-0.5 text-sm text-[var(--info-card-muted)]">{subtitle}</p>}
               </div>
             </div>
 
             {/* Dirección y horario a todo el ancho de la card */}
             {(address || r.hours.length > 0) && (
-              <div className="mt-3.5 space-y-1.5 text-sm text-[var(--card-muted)]">
+              <div className="mt-3.5 space-y-1.5 text-sm text-[var(--info-card-muted)]">
                 {address && (
                   <a href={preview ? undefined : mapsHref} target="_blank" rel="noreferrer" aria-label="Ver ubicación en el mapa"
                     className="flex items-start gap-2 transition hover:text-[var(--primary)] active:opacity-70">
@@ -211,7 +211,7 @@ function Inner({ data, slug, preview }: Props) {
                   </a>
                 )}
                 {r.hours.map((h, i) => (
-                  <p key={i} className="flex items-start gap-2"><Ico n="clock" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" /><span><span className="font-semibold text-[var(--card-text)]">{h.label}:</span> {h.value}</span></p>
+                  <p key={i} className="flex items-start gap-2"><Ico n="clock" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" /><span><span className="font-semibold text-[var(--info-card-text)]">{h.label}:</span> {h.value}</span></p>
                 ))}
               </div>
             )}
@@ -220,7 +220,7 @@ function Inner({ data, slug, preview }: Props) {
               <div className="mt-3.5 flex flex-wrap gap-2">
                 {SOCIALS.map((s) => r.socials?.[s.k] && (
                   <a key={s.k} href={preview ? undefined : socialUrl(r.socials[s.k]!)} target="_blank" rel="noreferrer" aria-label={s.label}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--card-border)] text-[var(--card-muted)] transition hover:scale-105 hover:text-[var(--primary)]">
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--info-card-border)] text-[var(--info-card-muted)] transition hover:scale-105 hover:text-[var(--primary)]">
                     <Ico n={s.icon} className="h-[18px] w-[18px]" />
                   </a>
                 ))}
@@ -228,7 +228,7 @@ function Inner({ data, slug, preview }: Props) {
             )}
 
             {r.description && (
-              <p className="mt-3.5 line-clamp-2 border-t border-[var(--card-border)] pt-3 text-sm leading-snug text-[var(--card-muted)]">{r.description}</p>
+              <p className="mt-3.5 line-clamp-2 border-t border-[var(--info-card-border)] pt-3 text-sm leading-snug text-[var(--info-card-muted)]">{r.description}</p>
             )}
           </div>
         </div>

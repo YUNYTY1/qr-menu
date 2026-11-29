@@ -89,8 +89,15 @@ export function textureStyle(id: BgTexture, dark: boolean): CSSProperties {
 export function themeVars(t: Theme): CSSProperties {
   const b = BASE[t.template] ?? BASE.clasico
   const mode: BgMode = t.bg_mode ?? 'plantilla'
-  // Las tarjetas siempre usan la paleta de la plantilla (legibles por construcción)
   const card = { surface: b.surface, text: b.text, muted: b.muted, border: b.border }
+  const secBg = t.secondary_color || b.surface
+  const secDark = isDarkColor(secBg)
+  const infoCard = {
+    bg: secBg,
+    text: readableOn(secBg),
+    muted: secDark ? 'rgba(255,255,255,0.75)' : 'rgba(28,25,23,0.72)',
+    border: secDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)',
+  }
   let page: { text: string; muted: string; border: string } = { text: b.text, muted: b.muted, border: b.border }
   let bgColor: string = b.bg
   let bgStyle: CSSProperties = { backgroundColor: b.bg }
@@ -115,6 +122,8 @@ export function themeVars(t: Theme): CSSProperties {
     '--bg': bgColor, '--nav-bg': navBg,
     '--text': page.text, '--muted': page.muted, '--border': page.border,
     '--surface': card.surface, '--card-text': card.text, '--card-muted': card.muted, '--card-border': card.border,
+    '--info-card-bg': infoCard.bg, '--info-card-text': infoCard.text,
+    '--info-card-muted': infoCard.muted, '--info-card-border': infoCard.border,
     '--primary': t.primary_color, '--secondary': t.secondary_color, '--btn': t.button_color,
     '--on-primary': readableOn(t.primary_color), '--on-secondary': readableOn(t.secondary_color),
     '--on-btn': readableOn(t.button_color),

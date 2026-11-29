@@ -90,16 +90,16 @@ export default function AdminShell({
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-white/10 px-4 py-4">
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-center px-2 py-1">
+            <div className="flex items-center justify-center">
               <img
                 src="/landing/logo-underty.png"
                 alt="TuCartaPe By Underty"
-                className="h-16 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+                className="h-12 w-auto object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)]"
               />
             </div>
-            <p className="mt-1.5 truncate px-1 text-center text-xs font-semibold tracking-wide text-slate-400">
+            <p className="mt-1 truncate px-1 text-center text-[11px] font-semibold tracking-wide text-slate-400">
               {title}
             </p>
           </div>
@@ -107,15 +107,15 @@ export default function AdminShell({
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Cerrar menú"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white lg:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white lg:hidden"
           >
             <Icon name="close" className="h-5 w-5" />
           </button>
         </div>
 
-        {top && <div className="px-3.5 pb-2 pt-3.5">{top}</div>}
+        {top && <div className="px-3 pb-1.5 pt-2.5">{top}</div>}
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-2">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-1.5">
           {nav.map((n) => (
             <NavLink
               key={n.to}
@@ -123,26 +123,26 @@ export default function AdminShell({
               end={n.end}
               onClick={(e) => handleNavClick(e, n.to, true)}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all ${
                   isActive
                     ? 'bg-gradient-to-r from-orange-600 to-orange-500 text-white shadow-md shadow-orange-600/25'
                     : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`
               }
             >
-              <Icon name={n.icon} className="h-5 w-5 shrink-0" />
+              <Icon name={n.icon} className="h-4 w-4 shrink-0" />
               <span className="truncate">{n.label}</span>
             </NavLink>
           ))}
         </nav>
 
-        <div className="border-t border-white/10 bg-slate-950/50 p-4">
-          <div className="rounded-xl bg-white/5 px-3 py-2.5">
+        <div className="border-t border-white/10 bg-slate-950/50 p-3">
+          <div className="rounded-xl bg-white/5 px-3 py-2">
             <p className="truncate text-xs font-medium text-slate-300">{account}</p>
             <button
               type="button"
               onClick={handleSignOut}
-              className="mt-2 flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-xs font-semibold text-slate-400 transition hover:bg-white/5 hover:text-rose-300"
+              className="mt-1.5 flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-xs font-semibold text-slate-400 transition hover:bg-white/5 hover:text-rose-300"
             >
               <Icon name="logout" className="h-4 w-4" /> Cerrar sesión
             </button>
@@ -165,7 +165,7 @@ export default function AdminShell({
             <img
               src="/landing/logo-underty.png"
               alt="TuCartaPe By Underty"
-              className="h-10 w-auto object-contain"
+              className="h-9 w-auto object-contain"
             />
           </div>
           <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700">{title}</span>
