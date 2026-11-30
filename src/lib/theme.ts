@@ -54,6 +54,7 @@ export const DEFAULT_THEME: Theme = {
   template: 'clasico', primary_color: '#ea580c', secondary_color: '#fff7ed', button_color: '#ea580c',
   font: 'Inter', card_style: 'redondeada', layout: 'horizontal',
   bg_mode: 'plantilla', bg_color: '#fafaf9', bg_gradient: 'atardecer', bg_texture: 'puntos',
+  show_promotions_title: false,
 }
 
 const BASE = {

@@ -128,6 +128,7 @@ export interface Theme {
   bg_color: string
   bg_gradient: BgGradient
   bg_texture: BgTexture
+  show_promotions_title?: boolean
 }
 
 export interface Promotion {

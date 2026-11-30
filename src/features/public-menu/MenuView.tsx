@@ -345,6 +345,11 @@ function Inner({ data, slug, preview }: Props) {
       {/* Promociones */}
       {!q && promoBanners.length > 0 && (
         <section className="mx-auto mt-6 max-w-4xl px-4" aria-label="Promociones">
+          {theme.show_promotions_title && (
+            <h2 className="mb-3 flex items-baseline gap-2 text-lg font-extrabold uppercase tracking-wider text-[var(--text)]">
+              Promociones<span className="text-xs font-semibold text-[var(--muted)]">({promoBanners.length})</span>
+            </h2>
+          )}
           {promoBanners.length === 1 ? (
             <button
               type="button"
@@ -471,7 +476,20 @@ function Inner({ data, slug, preview }: Props) {
       {selectedPromo && (
         <PromotionSheet
           promo={selectedPromo}
+          cur={cur}
+          closed={closed}
           onClose={() => setSelectedPromo(null)}
+          onAdd={() => {
+            if (closed || selectedPromo.price == null) return
+            cart.add({
+              id: selectedPromo.id,
+              name: selectedPromo.title,
+              price: Number(selectedPromo.price),
+              image_url: selectedPromo.image_url,
+              kind: 'promo',
+            })
+            setSelectedPromo(null)
+          }}
         />
       )}
       {cartOpen && !closed && (

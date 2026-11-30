@@ -55,7 +55,8 @@ export function CartSheet({
   const [orderError, setOrderError] = useState<string | null>(null)
 
   const branch = branches.find((b) => b.id === branchId)
-  const hasValidDelivery = deliveryType === 'pickup' || address.trim().length >= 4 || !!coords
+  const hasLocation = !!coords
+  const hasValidDelivery = deliveryType === 'pickup' || (address.trim().length >= 4 && hasLocation)
   const hasValidPhone = deliveryType === 'pickup' || customerPhone.replace(/\D/g, '').length >= 7
   const canSend =
     cart.lines.length > 0 &&
@@ -82,8 +83,8 @@ export function CartSheet({
         setLocLoading(false)
         setLocError(
           err.code === err.PERMISSION_DENIED
-            ? 'Permiso de ubicación denegado. Puedes escribir tu dirección manualmente.'
-            : 'No se pudo obtener tu ubicación exacta.',
+            ? 'Permiso de ubicación denegado. Activa el GPS para poder pedir delivery.'
+            : 'No se pudo obtener tu ubicación exacta. Inténtalo de nuevo.',
         )
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
@@ -230,7 +231,7 @@ export function CartSheet({
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 maxLength={20}
-                placeholder={deliveryType === 'delivery' ? 'Celular para el delivery *' : 'Celular de contacto (opcional)'}
+                placeholder={deliveryType === 'delivery' ? 'Celular para el delivery *' : 'Celular de contacto'}
                 className={FIELD}
               />
 
@@ -241,7 +242,7 @@ export function CartSheet({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     maxLength={160}
-                    placeholder={coords ? 'Dirección de entrega (opcional si usas GPS)' : 'Dirección de entrega *'}
+                    placeholder="Dirección de entrega *"
                     className={FIELD}
                   />
                   <input
@@ -253,15 +254,15 @@ export function CartSheet({
                     className={FIELD}
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] px-3.5 py-2.5">
+                  <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${!hasLocation ? 'border-[var(--primary)]/70' : 'border-[var(--card-border)]'}`}>
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold">
-                        {coords ? 'Ubicación exacta adjunta' : 'Ubicación exacta'}
+                        {coords ? 'Ubicación exacta adjunta' : 'Ubicación exacta *'}
                       </p>
                       <p className="truncate text-[11px] text-[var(--card-muted)]">
                         {coords
                           ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
-                          : 'Comparte tu pin de GPS para facilitar el envío'}
+                          : 'Obligatorio: comparte tu pin de GPS para el delivery'}
                       </p>
                     </div>
 
@@ -386,7 +387,7 @@ export function CartSheet({
         {!phone && <p className="text-xs text-red-500">Este restaurante aún no configuró su WhatsApp.</p>}
         {phone && cart.lines.length > 0 && !canSend && (
           <p className="text-xs text-[var(--card-muted)]">
-            Completa tu nombre{deliveryType === 'delivery' ? ', celular y dirección o ubicación GPS' : ''} para enviar el pedido.
+            Completa tu nombre{deliveryType === 'delivery' ? ', celular, dirección y ubicación exacta por GPS' : ''} para enviar el pedido.
           </p>
         )}
         {orderError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{orderError}</p>}

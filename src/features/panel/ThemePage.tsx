@@ -10,7 +10,7 @@ import { todayLima } from '@/lib/format'
 import type { Branch, Category, Product, Promotion, PublicMenuData, Theme } from '@/types'
 import { Button } from '@/components/ui/Button'
 import { Card, ErrorBox, PageHeader, PageLoader, useToast } from '@/components/ui/Feedback'
-import { ColorField, Field, Select } from '@/components/ui/Form'
+import { ColorField, Field, Select, Toggle } from '@/components/ui/Form'
 import ImageUpload from '@/components/ui/ImageUpload'
 import MenuView from '@/features/public-menu/MenuView'
 import { MENU_EFFECT_OPTIONS, type MenuEffect } from '@/features/public-menu/MenuEffects'
@@ -300,6 +300,15 @@ function Editor({ data, canWrite, advanced, onSaved }: {
                   ))}
                 </Select>
               </Field>
+
+              <div className="sm:col-span-2">
+                <Toggle
+                  checked={!!theme.show_promotions_title}
+                  disabled={lock}
+                  onChange={(v) => set('show_promotions_title', v)}
+                  label="Mostrar título “Promociones” encima del carrusel"
+                />
+              </div>
 
               <div className="sm:col-span-2">
                 <p className="mb-1.5 text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-300">Distribución de productos</p>
