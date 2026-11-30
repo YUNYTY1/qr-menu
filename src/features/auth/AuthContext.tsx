@@ -4,12 +4,22 @@ import { supabase } from '@/lib/supabase'
 import { one } from '@/lib/status'
 import type { Membership, Profile } from '@/types'
 
+/**
+ * Estado de la carga del perfil:
+ *  - loading: todavía consultando
+ *  - ready:   perfil cargado
+ *  - missing: la consulta funcionó pero el usuario NO tiene perfil
+ *  - error:   la consulta falló (red, permisos…); no significa que falte el perfil
+ */
+export type ProfileState = 'loading' | 'ready' | 'missing' | 'error'
+
 interface AuthCtx {
   session: Session | null
   profile: Profile | null
   memberships: Membership[]
   loading: boolean
   recovery: boolean
+  profileState: ProfileState
   signOut: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -17,27 +27,35 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx>(null!)
 export const useAuth = () => useContext(Ctx)
 
-const DEVICE_SESSION_KEY = 'underty-device-session'
+// Último inicio de sesión que ESTE navegador ya registró en el servidor.
+const CLAIMED_KEY = 'underty-claimed-session'
 
-function createSessionId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
-}
+// true = una sola sesión por cuenta; false = varios dispositivos a la vez
+const SINGLE_SESSION: boolean = false
 
-function getLocalSessionId() {
+// Supabase incluye en el token un "session_id": es nuevo en cada inicio de sesión,
+// se mantiene al renovar el token y es el mismo en todas las pestañas del navegador.
+function getSessionId(session: Session | null): string | null {
+  if (!session) return null
   try {
-    return window.sessionStorage.getItem(DEVICE_SESSION_KEY)
+    const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    return (JSON.parse(atob(payload)) as { session_id?: string }).session_id ?? null
   } catch {
     return null
   }
 }
 
-function setLocalSessionId(id: string | null) {
+function getClaimedId() {
   try {
-    if (id) window.sessionStorage.setItem(DEVICE_SESSION_KEY, id)
-    else window.sessionStorage.removeItem(DEVICE_SESSION_KEY)
+    return window.localStorage.getItem(CLAIMED_KEY)
+  } catch {
+    return null
+  }
+}
+
+function setClaimedId(id: string) {
+  try {
+    window.localStorage.setItem(CLAIMED_KEY, id)
   } catch {
     // sin almacenamiento
   }
@@ -49,43 +67,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [memberships, setMemberships] = useState<Membership[]>([])
   const [loading, setLoading] = useState(true)
   const [recovery, setRecovery] = useState(false)
+  const [profileState, setProfileState] = useState<ProfileState>('loading')
   const reqSeq = useRef(0)
   const forcingLogout = useRef(false)
-  const claimingSession = useRef(false)
+  const pendingClaim = useRef<{ id: string; promise: Promise<void> } | null>(null)
+
+  const clearUser = useCallback(() => {
+    reqSeq.current += 1
+    setProfile(null)
+    setMemberships([])
+    setProfileState('loading')
+  }, [])
 
   const forceSignOutOtherDevice = useCallback(async () => {
     if (forcingLogout.current) return
     forcingLogout.current = true
     try {
-      setLocalSessionId(null)
-      reqSeq.current += 1
-      setProfile(null)
-      setMemberships([])
+      clearUser()
       setSession(null)
       await supabase.auth.signOut({ scope: 'local' })
     } finally {
       forcingLogout.current = false
     }
-  }, [])
+  }, [clearUser])
 
-  const claimActiveSession = useCallback(async (uid: string) => {
-    if (claimingSession.current) return
-    claimingSession.current = true
-    try {
-      const newId = createSessionId()
-      setLocalSessionId(newId)
-      await supabase.from('profiles').update({ active_session_id: newId }).eq('id', uid)
-    } finally {
-      claimingSession.current = false
+  // Si este inicio de sesión es nuevo, pasa a ser la sesión activa. Quien llama espera a que
+  // termine, así nunca se compara contra un valor antiguo del servidor.
+  const ensureClaimed = useCallback(async () => {
+    const { data } = await supabase.auth.getSession()
+    const id = getSessionId(data.session)
+    if (!id || getClaimedId() === id) return
+
+    let pending = pendingClaim.current
+    if (!pending || pending.id !== id) {
+      const promise = (async () => {
+        const { error } = await supabase.rpc('claim_active_session', { p_session: id })
+        if (error) console.error('No se pudo registrar la sesión activa:', error)
+        else setClaimedId(id)
+      })().finally(() => {
+        pendingClaim.current = null
+      })
+      pending = { id, promise }
+      pendingClaim.current = pending
     }
+    await pending.promise
   }, [])
 
   const verifyActiveSession = useCallback(
     async (remoteSessionId?: string | null) => {
-      if (claimingSession.current || forcingLogout.current) return
-      const localId = getLocalSessionId()
-      if (!localId || !remoteSessionId) return
-      if (remoteSessionId !== localId) {
+      if (forcingLogout.current || !remoteSessionId) return
+      const { data } = await supabase.auth.getSession()
+      const id = getSessionId(data.session)
+      // Solo se compara si este inicio de sesión llegó a registrarse.
+      if (!id || getClaimedId() !== id) return
+      if (SINGLE_SESSION && remoteSessionId !== id) {
         await forceSignOutOtherDevice()
       }
     },
@@ -94,20 +129,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadUser = useCallback(async (uid: string) => {
     const seq = ++reqSeq.current
-    const [p, m] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      supabase.from('restaurant_users').select('restaurant_id, role, restaurants(id,name,slug)').eq('user_id', uid),
-    ])
-    if (seq !== reqSeq.current) return
-    const prof = (p.data as (Profile & { active_session_id?: string | null }) | null) ?? null
-    setProfile(prof)
-    setMemberships(
-      ((m.data as any[]) ?? [])
-        .map((x) => ({ restaurant_id: x.restaurant_id, role: x.role, restaurant: one<any>(x.restaurants) }))
-        .filter((x) => x.restaurant),
-    )
-    await verifyActiveSession(prof?.active_session_id)
-  }, [verifyActiveSession])
+    try {
+      await ensureClaimed()
+      if (seq !== reqSeq.current) return
+
+      const [p, m] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+        supabase.from('restaurant_users').select('restaurant_id, role, restaurants(id,name,slug)').eq('user_id', uid),
+      ])
+      if (seq !== reqSeq.current) return
+
+      // Un error de consulta NO es lo mismo que "no hay perfil": no tocamos lo que ya había cargado.
+      if (p.error || m.error) {
+        console.error('No se pudo cargar la cuenta:', p.error ?? m.error)
+        setProfileState('error')
+        return
+      }
+
+      const prof = (p.data as (Profile & { active_session_id?: string | null }) | null) ?? null
+      setProfile(prof)
+      setMemberships(
+        ((m.data as any[]) ?? [])
+          .map((x) => ({ restaurant_id: x.restaurant_id, role: x.role, restaurant: one<any>(x.restaurants) }))
+          .filter((x) => x.restaurant),
+      )
+      setProfileState(prof ? 'ready' : 'missing')
+      await verifyActiveSession(prof?.active_session_id)
+    } catch (e) {
+      if (seq !== reqSeq.current) return
+      console.error('Error inesperado al cargar la cuenta:', e)
+      setProfileState('error')
+    }
+  }, [ensureClaimed, verifyActiveSession])
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession()
@@ -115,11 +168,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.session) {
       await loadUser(data.session.user.id)
     } else {
-      reqSeq.current += 1
-      setProfile(null)
-      setMemberships([])
+      clearUser()
     }
-  }, [loadUser])
+  }, [loadUser, clearUser])
 
   useEffect(() => {
     let alive = true
@@ -129,9 +180,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!alive) return
         setSession(data.session)
         if (data.session) {
-          if (!getLocalSessionId()) {
-            await claimActiveSession(data.session.user.id)
-          }
           await loadUser(data.session.user.id)
         }
         if (alive) setLoading(false)
@@ -143,20 +191,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
-      if (event === 'SIGNED_OUT') {
-        setLocalSessionId(null)
-        reqSeq.current += 1
-        setProfile(null)
-        setMemberships([])
-      }
-      if (s && event === 'SIGNED_IN') {
-        setTimeout(async () => {
-          if (!getLocalSessionId()) {
-            await claimActiveSession(s.user.id)
-          }
-          await loadUser(s.user.id)
-        }, 0)
-      } else if (s && (event === 'USER_UPDATED' || event === 'INITIAL_SESSION')) {
+      if (event === 'SIGNED_OUT') clearUser()
+      if (s && (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION')) {
+        // Fuera del callback para no bloquear a Supabase
         setTimeout(() => {
           loadUser(s.user.id)
         }, 0)
@@ -166,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       alive = false
       sub.subscription.unsubscribe()
     }
-  }, [claimActiveSession, loadUser])
+  }, [loadUser, clearUser])
 
   useEffect(() => {
     const uid = session?.user?.id
@@ -190,16 +227,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session?.user?.id, verifyActiveSession])
 
   const signOut = useCallback(async () => {
-    const uid = session?.user?.id
-    setLocalSessionId(null)
-    if (uid) {
-      await supabase.from('profiles').update({ active_session_id: null }).eq('id', uid)
+    // Se libera la sesión remota SOLO si sigue siendo la de este dispositivo (y antes de cerrar la sesión)
+    const { data } = await supabase.auth.getSession()
+    const id = getSessionId(data.session)
+    if (id) {
+      const { error } = await supabase.rpc('release_active_session', { p_session: id })
+      if (error) console.error('No se pudo liberar la sesión activa:', error)
     }
     await supabase.auth.signOut({ scope: 'local' })
-  }, [session?.user?.id])
+  }, [])
 
   return (
-    <Ctx.Provider value={{ session, profile, memberships, loading, recovery, signOut, refresh }}>
+    <Ctx.Provider value={{ session, profile, memberships, loading, recovery, profileState, signOut, refresh }}>
       {children}
     </Ctx.Provider>
   )

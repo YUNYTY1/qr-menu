@@ -45,53 +45,82 @@ function usePasswordCheck(userId: string | undefined, skip: boolean): boolean | 
 }
 
 /**
- * "Cargando tu cuenta…" con salida de emergencia: si la sesión existe pero el perfil
- * no carga (por ejemplo, se borró el usuario o falló la consulta), tras unos segundos
- * se ofrece reintentar o cerrar sesión, en lugar de quedarse cargando para siempre.
+ * "Cargando tu cuenta…" con salida de emergencia.
+ *  - Si la consulta del perfil falló (error) o el perfil no existe (missing), se avisa enseguida
+ *    con el mensaje que corresponde, sin dejar la pantalla cargando para siempre.
+ *  - Si solo está tardando, tras unos segundos se ofrece reintentar o cerrar sesión.
  */
 function AccountLoader() {
-  const { refresh, signOut } = useAuth()
+  const { refresh, signOut, profileState } = useAuth()
   const [slow, setSlow] = useState(false)
+  const [retrying, setRetrying] = useState(false)
 
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), 6000)
     return () => clearTimeout(t)
   }, [])
 
+  const failed = profileState === 'error' || profileState === 'missing'
+
+  async function retry() {
+    setRetrying(true)
+    setSlow(false)
+    try {
+      await refresh()
+    } finally {
+      setRetrying(false)
+      setTimeout(() => setSlow(true), 6000)
+    }
+  }
+
+  const title =
+    profileState === 'missing'
+      ? 'No encontramos tu perfil'
+      : profileState === 'error'
+        ? 'No pudimos cargar tu cuenta'
+        : 'Está tardando más de lo normal'
+  const text =
+    profileState === 'missing'
+      ? 'Tu cuenta existe, pero no tiene perfil. Cierra sesión y vuelve a entrar. Si sigue igual, escríbenos.'
+      : profileState === 'error'
+        ? 'Hubo un problema al consultar tus datos. Revisa tu conexión e inténtalo de nuevo.'
+        : 'Puede que tu sesión esté desactualizada. Prueba de nuevo o cierra sesión para volver a entrar.'
+
+  const card = (
+    <div
+      role="alert"
+      className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xl"
+    >
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      <p className="mt-1 text-xs text-slate-600">{text}</p>
+      <div className="mt-3 flex justify-center gap-2">
+        <button
+          type="button"
+          disabled={retrying}
+          onClick={retry}
+          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+        >
+          {retrying ? 'Reintentando…' : 'Reintentar'}
+        </button>
+        <button
+          type="button"
+          onClick={() => signOut()}
+          className="rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-orange-700"
+        >
+          Cerrar sesión
+        </button>
+      </div>
+    </div>
+  )
+
+  if (failed) {
+    return <div className="flex min-h-screen items-center justify-center p-6">{card}</div>
+  }
+
   return (
     <>
       <PageLoader label="Cargando tu cuenta…" />
-      {slow && (
-        <div
-          role="alert"
-          className="fixed inset-x-0 bottom-10 z-50 mx-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xl"
-        >
-          <p className="text-sm font-semibold text-slate-900">Está tardando más de lo normal</p>
-          <p className="mt-1 text-xs text-slate-600">
-            Puede que tu sesión esté desactualizada. Prueba de nuevo o cierra sesión para volver a entrar.
-          </p>
-          <div className="mt-3 flex justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSlow(false)
-                refresh()
-                setTimeout(() => setSlow(true), 6000)
-              }}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Reintentar
-            </button>
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-orange-700"
-            >
-              Cerrar sesión
-            </button>
-          </div>
-        </div>
-      )}
+      {slow && <div className="fixed inset-x-0 bottom-10 z-50 mx-auto flex w-[calc(100%-2rem)] justify-center">{card}</div>}
     </>
   )
 }
@@ -118,7 +147,9 @@ export function RequireSuperadmin({ children }: { children: ReactNode }) {
   const { session, profile, loading } = useAuth()
   if (loading) return <PageLoader />
   if (!session) return <Navigate to="/login" replace />
-  if (!profile?.is_superadmin) return <Navigate to="/" replace />
+  // Esperar a que se resuelva el perfil antes de decidir (antes redirigía a "/" si aún era null)
+  if (!profile) return <AccountLoader />
+  if (!profile.is_superadmin) return <Navigate to="/" replace />
   return <>{children}</>
 }
 
