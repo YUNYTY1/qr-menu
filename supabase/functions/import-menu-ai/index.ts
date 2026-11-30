@@ -7,8 +7,10 @@
 // Opcionales: GEMINI_MODEL (por defecto gemini-2.5-flash), AI_IMPORT_DAILY_LIMIT (por defecto 5)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Webs que pueden llamar a esta función desde el navegador
+const ORIGIN_OK = /^(https:\/\/([a-z0-9-]+\.)*tucartape\.com|http:\/\/localhost:5173)$/
 const cors = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 const json = (body: unknown, status = 200) =>
@@ -17,6 +19,14 @@ const json = (body: unknown, status = 200) =>
 const MAX_FILES = 4
 const MAX_TOTAL_BASE64 = 9_000_000 // ~6.5 MB reales
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+
+// Primeros caracteres (en base64) que tiene de verdad cada tipo de archivo
+const SIGNATURE: Record<string, string> = {
+  'image/jpeg': '/9j/',
+  'image/png': 'iVBORw0KGgo',
+  'image/webp': 'UklGR',
+  'application/pdf': 'JVBERi',
+}
 
 const PROMPT = `Eres un asistente que digitaliza cartas de restaurantes.
 Lee la carta de las imágenes/PDF adjuntos y devuelve TODAS las categorías y productos que veas.
@@ -81,8 +91,9 @@ export function sanitize(raw: any): OutCat[] {
   return cats
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   try {
     const url = Deno.env.get('SUPABASE_URL')!
     const anon = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -107,6 +118,8 @@ Deno.serve(async (req) => {
     for (const f of files) {
       if (!ALLOWED.includes(f?.mime_type) || typeof f?.data !== 'string' || f.data.length === 0)
         return json({ error: 'Formato no permitido. Usa JPG, PNG, WEBP o PDF.' }, 400)
+      if (!f.data.startsWith(SIGNATURE[f.mime_type]))
+        return json({ error: 'Un archivo no corresponde a su formato. Usa JPG, PNG, WEBP o PDF.' }, 400)
       total += f.data.length
     }
     if (total > MAX_TOTAL_BASE64) return json({ error: 'Los archivos son muy pesados. Usa imágenes más livianas.' }, 413)
@@ -121,10 +134,26 @@ Deno.serve(async (req) => {
     const envLimit = Number(Deno.env.get('AI_IMPORT_DAILY_LIMIT') ?? '5')
     const limit = prof?.is_superadmin ? Math.max(envLimit, 30) : envLimit
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
-    const { count } = await admin.from('ai_imports').select('id', { count: 'exact', head: true })
+    // Primero se reserva el intento y luego se cuenta: así varias solicitudes a la vez no pasan el límite
+    const { data: slot, error: sErr } = await admin.from('ai_imports')
+      .insert({ restaurant_id: restaurantId, user_id: user.id }).select('id').single()
+    if (sErr || !slot) {
+      console.error('ai_imports insert', sErr)
+      return json({ error: 'No se pudo iniciar la importación. Inténtalo de nuevo.' }, 500)
+    }
+    // Devuelve el intento cuando la falla es del servicio de IA
+    const release = () => admin.from('ai_imports').delete().eq('id', slot.id)
+
+    const { count, error: nErr } = await admin.from('ai_imports').select('id', { count: 'exact', head: true })
       .eq('restaurant_id', restaurantId).gte('created_at', since)
-    if ((count ?? 0) >= limit)
+    if (nErr || count === null) {
+      await release()
+      return json({ error: 'No se pudo comprobar el límite diario. Inténtalo de nuevo.' }, 500)
+    }
+    if (count > limit) {
+      await release()
       return json({ error: `Llegaste al límite de ${limit} importaciones por día. Inténtalo mañana.` }, 429)
+    }
 
     // Llamada a Gemini
     const parts: unknown[] = [{ text: 'Extrae la carta de los archivos adjuntos.' }]
@@ -138,6 +167,7 @@ Deno.serve(async (req) => {
         generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1 },
       }),
     })
+    if (res.status === 429 || res.status >= 500) await release()
     if (res.status === 429) return json({ error: 'La IA gratuita alcanzó su límite por ahora. Inténtalo en unos minutos.' }, 429)
     if (!res.ok) {
       const t = (await res.text()).slice(0, 300)
@@ -151,10 +181,17 @@ Deno.serve(async (req) => {
     const categories = sanitize(parsed)
     if (categories.length === 0) return json({ error: 'No se encontraron productos. Prueba con una foto más nítida y completa de la carta.' }, 422)
 
-    await admin.from('ai_imports').insert({ restaurant_id: restaurantId, user_id: user.id })
-    return json({ categories, remaining: Math.max(0, limit - (count ?? 0) - 1) })
+    return json({ categories, remaining: Math.max(0, limit - count) })
   } catch (e) {
     console.error(e)
     return json({ error: 'Error inesperado en el servidor.' }, 500)
   }
+}
+
+Deno.serve(async (req) => {
+  const res = await handle(req)
+  const origin = req.headers.get('Origin') ?? ''
+  if (ORIGIN_OK.test(origin)) res.headers.set('Access-Control-Allow-Origin', origin)
+  res.headers.set('Vary', 'Origin')
+  return res
 })

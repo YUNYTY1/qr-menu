@@ -3,15 +3,18 @@
 // Despliegue: supabase functions deploy create-restaurant-user
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Webs que pueden llamar a esta función desde el navegador
+const ORIGIN_OK = /^(https:\/\/([a-z0-9-]+\.)*tucartape\.com|http:\/\/localhost:5173)$/
 const cors = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   try {
     const url = Deno.env.get('SUPABASE_URL')!
     const anon = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -57,6 +60,15 @@ Deno.serve(async (req) => {
     }
     return json({ ok: true, user_id: created.user.id })
   } catch (e) {
-    return json({ error: (e as Error).message }, 500)
+    console.error(e)
+    return json({ error: 'Error inesperado en el servidor.' }, 500)
   }
+}
+
+Deno.serve(async (req) => {
+  const res = await handle(req)
+  const origin = req.headers.get('Origin') ?? ''
+  if (ORIGIN_OK.test(origin)) res.headers.set('Access-Control-Allow-Origin', origin)
+  res.headers.set('Vary', 'Origin')
+  return res
 })
