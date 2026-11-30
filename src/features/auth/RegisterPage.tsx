@@ -73,6 +73,12 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordBusy, setPasswordBusy] = useState(false)
 
+  // Cuenta creada con clave temporal (lo decide el servidor, no se salta recargando)
+  const mustChangePassword = Boolean(
+    profile?.otp_verified &&
+      (profile as { must_change_password?: boolean }).must_change_password,
+  )
+
   // Recuperar contraseña con código enviado al correo
   const [resetStep, setResetStep] = useState(false)
   const [resetCode, setResetCode] = useState('')
@@ -140,6 +146,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
   // Cuando la cuenta ya está verificada se va al inicio, salvo que falte crear la contraseña
   if (
     !passwordStep &&
+    !mustChangePassword &&
     !resetStep &&
     !loading &&
     session &&
@@ -375,8 +382,11 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
         setError(errMsg(updateError))
         return
       }
+      // Se recarga el perfil antes de salir, para que ya no figure la clave como temporal
+      await refresh()
       setPasswordStep(false)
-      goNext()
+      if (mustChangePassword) navigate('/', { replace: true })
+      else goNext()
     } catch (err) {
       setError(errMsg(err))
     } finally {
@@ -597,7 +607,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
         </Link>
 
         <div className="mx-auto mt-6 w-full max-w-md sm:mt-0">
-          {passwordStep && session ? (
+          {(passwordStep || (mustChangePassword && !resetStep)) && session ? (
             <div className="rounded-3xl bg-[#fbf5ee]/95 p-7 shadow-[0_14px_34px_-18px_rgba(107,68,35,0.28)]">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#fae6d5] text-[#f05a1a]">
                 <svg
@@ -618,7 +628,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
               </h1>
               <p className="mt-2 text-center text-sm text-slate-600">
                 Así podrás entrar con <strong>{session.user.email ?? email.trim()}</strong> y tu
-                contraseña, además de usar Google.
+                contraseña nueva.
               </p>
 
               <form onSubmit={handleSetPassword} className="mt-6 space-y-4">

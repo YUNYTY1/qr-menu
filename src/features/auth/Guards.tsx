@@ -138,6 +138,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!profile.is_superadmin && !profile.otp_verified) {
     return <Navigate to="/registro?verify_google=1" replace />
   }
+  // Cuenta creada con clave temporal: no entra hasta cambiarla
+  if ((profile as { must_change_password?: boolean }).must_change_password) {
+    return <Navigate to="/registro?set_password=1" replace />
+  }
   if (hasPassword === null) return <AccountLoader />
   if (hasPassword === false) return <Navigate to="/registro?set_password=1" replace />
   return <>{children}</>
@@ -164,6 +168,7 @@ export function HomeRedirect() {
   if (!profile) return <AccountLoader />
   if (profile.is_superadmin) return <Navigate to="/superadmin" replace />
   if (!profile.otp_verified) return <Navigate to="/registro?verify_google=1" replace />
+  if ((profile as { must_change_password?: boolean }).must_change_password) return <Navigate to="/registro?set_password=1" replace />
   if (hasPassword === null) return <AccountLoader />
   if (hasPassword === false) return <Navigate to="/registro?set_password=1" replace />
   if (memberships.length > 0) return <Navigate to={`/panel/${memberships[0].restaurant_id}`} replace />

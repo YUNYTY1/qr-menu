@@ -47,6 +47,14 @@ Deno.serve(async (req) => {
       await admin.auth.admin.deleteUser(created.user.id)
       return json({ error: mErr.message }, 400)
     }
+
+    // La clave que puso el administrador es temporal: el cliente deberá cambiarla
+    const { data: flagged, error: fErr } = await admin.from('profiles')
+      .update({ must_change_password: true }).eq('id', created.user.id).select('id')
+    if (fErr || !flagged?.length) {
+      await admin.auth.admin.deleteUser(created.user.id)
+      return json({ error: 'No se pudo crear el acceso. Inténtalo de nuevo.' }, 500)
+    }
     return json({ ok: true, user_id: created.user.id })
   } catch (e) {
     return json({ error: (e as Error).message }, 500)
