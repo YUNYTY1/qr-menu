@@ -69,11 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recovery, setRecovery] = useState(false)
   const [profileState, setProfileState] = useState<ProfileState>('loading')
   const reqSeq = useRef(0)
+  // De qué usuario son los datos que están en pantalla
+  const loadedUid = useRef<string | null>(null)
   const forcingLogout = useRef(false)
   const pendingClaim = useRef<{ id: string; promise: Promise<void> } | null>(null)
 
   const clearUser = useCallback(() => {
     reqSeq.current += 1
+    loadedUid.current = null
     setProfile(null)
     setMemberships([])
     setProfileState('loading')
@@ -127,17 +130,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [forceSignOutOtherDevice],
   )
 
-  const loadUser = useCallback(async (uid: string) => {
+  // Siempre carga la cuenta que está abierta AHORA. Otra pestaña puede haber cambiado de cuenta.
+  const loadUser = useCallback(async function load(): Promise<void> {
     const seq = ++reqSeq.current
     try {
       await ensureClaimed()
+      const before = (await supabase.auth.getSession()).data.session
       if (seq !== reqSeq.current) return
+      setSession(before)
+      if (!before) {
+        clearUser()
+        return
+      }
+      const uid = before.user.id
+      if (loadedUid.current && loadedUid.current !== uid) {
+        // Cambió la cuenta: no se muestran datos de la anterior
+        loadedUid.current = null
+        setProfile(null)
+        setMemberships([])
+        setProfileState('loading')
+      }
 
       const [p, m] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
         supabase.from('restaurant_users').select('restaurant_id, role, restaurants(id,name,slug)').eq('user_id', uid),
       ])
+      const after = (await supabase.auth.getSession()).data.session
       if (seq !== reqSeq.current) return
+      // Si la cuenta cambió mientras se consultaba, la respuesta no sirve: se vuelve a cargar
+      if (after?.user.id !== uid) return load()
 
       // Un error de consulta NO es lo mismo que "no hay perfil": no tocamos lo que ya había cargado.
       if (p.error || m.error) {
@@ -147,6 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const prof = (p.data as (Profile & { active_session_id?: string | null }) | null) ?? null
+      loadedUid.current = uid
+      if (!prof) console.warn('Consulta sin perfil para el usuario', uid)
       setProfile(prof)
       setMemberships(
         ((m.data as any[]) ?? [])
@@ -160,13 +183,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Error inesperado al cargar la cuenta:', e)
       setProfileState('error')
     }
-  }, [ensureClaimed, verifyActiveSession])
+  }, [ensureClaimed, verifyActiveSession, clearUser])
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession()
     setSession(data.session)
     if (data.session) {
-      await loadUser(data.session.user.id)
+      await loadUser()
     } else {
       clearUser()
     }
@@ -180,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!alive) return
         setSession(data.session)
         if (data.session) {
-          await loadUser(data.session.user.id)
+          await loadUser()
         }
         if (alive) setLoading(false)
       })
@@ -195,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (s && (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION')) {
         // Fuera del callback para no bloquear a Supabase
         setTimeout(() => {
-          loadUser(s.user.id)
+          void loadUser()
         }, 0)
       }
     })
