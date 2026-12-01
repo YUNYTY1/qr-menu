@@ -11,7 +11,7 @@ export default function InfoPage() {
       <PageHeader title="Mi restaurante" subtitle="Datos que se muestran en tu menú público." />
       <RestaurantInfoForm key={restaurant.id + restaurant.name} restaurant={restaurant} disabled={!canWrite} onSaved={reload} />
       <BranchesManager />
-      <DeliveryPinCard restaurantId={restaurant.id} disabled={!canWrite} />
+      <DeliveryPinCard restaurantId={restaurant.id} canWrite={canWrite} />
     </div>
   )
 }

@@ -20,7 +20,22 @@ export interface AppNotification {
   created_at: string
 }
 
+type EventKind = 'order_new' | 'payment' | 'delivered' | 'cancelled' | 'reopened' | 'plan_ok' | 'plan_bad'
+
 const SELECT_COLS = 'id, restaurant_id, branch_id, type, title, body, link, read_at, created_at'
+
+function detectEventKind(n: AppNotification): EventKind {
+  if (n.type === 'payment_approved') return 'plan_ok'
+  if (n.type === 'payment_rejected') return 'plan_bad'
+
+  const t = (n.title || '').toUpperCase()
+  if (t.startsWith('CANCELADO')) return 'cancelled'
+  if (t.startsWith('REABIERTO')) return 'reopened'
+  if (t.startsWith('COBRO Y ENTREGA')) return 'delivered'
+  if (t.startsWith('ENTREGA')) return 'delivered'
+  if (t.startsWith('COBRO')) return 'payment'
+  return 'order_new'
+}
 
 function timeAgo(iso: string): string {
   const diffSec = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
@@ -97,14 +112,12 @@ export default function NotificationsBell({
     }
   }, [loadNotifications])
 
-  // Desbloquear audio en la primera interacción del usuario con el panel
   useEffect(() => {
     const unlock = () => unlockOrderAudio()
     window.addEventListener('pointerdown', unlock, { once: true })
     return () => window.removeEventListener('pointerdown', unlock)
   }, [])
 
-  // Suscripción en tiempo real aislada al restaurantId actual y segura frente a StrictMode
   useEffect(() => {
     if (!restaurantId) return
 
@@ -130,14 +143,15 @@ export default function NotificationsBell({
 
         setItems((prev) => [incoming, ...prev].slice(0, 30))
 
-        if (incoming.type === 'new_order') {
+        const kind = detectEventKind(incoming)
+        if (kind === 'cancelled' || kind === 'plan_bad') {
+          toastRef.current(`${incoming.title}: ${incoming.body}`, 'error')
+        } else if (kind === 'delivered' || kind === 'payment' || kind === 'plan_ok') {
+          playNewOrderSound()
+          toastRef.current(`${incoming.title}: ${incoming.body}`, 'success')
+        } else {
           playNewOrderSound()
           toastRef.current(`${incoming.title}: ${incoming.body}`, 'info')
-        } else if (incoming.type === 'payment_approved') {
-          playNewOrderSound()
-          toastRef.current(incoming.title, 'success')
-        } else if (incoming.type === 'payment_rejected') {
-          toastRef.current(incoming.title, 'error')
         }
       }
     )
@@ -152,7 +166,6 @@ export default function NotificationsBell({
     }
   }, [restaurantId])
 
-  // Cerrar dropdown al hacer clic fuera o presionar Escape
   useEffect(() => {
     if (!open) return
     const onPointer = (e: MouseEvent) => {
@@ -211,19 +224,27 @@ export default function NotificationsBell({
     navigate(target)
   }
 
-  function toneBadge(type: NotificationType) {
-    if (type === 'payment_approved') {
+  function toneBadge(n: AppNotification) {
+    const kind = detectEventKind(n)
+    if (kind === 'delivered' || kind === 'plan_ok') {
       return 'bg-emerald-100 text-emerald-700 [.panel-dark_&]:bg-emerald-500/15 [.panel-dark_&]:text-emerald-300'
     }
-    if (type === 'payment_rejected') {
+    if (kind === 'payment') {
+      return 'bg-sky-100 text-sky-700 [.panel-dark_&]:bg-sky-500/15 [.panel-dark_&]:text-sky-300'
+    }
+    if (kind === 'reopened') {
+      return 'bg-amber-100 text-amber-700 [.panel-dark_&]:bg-amber-500/15 [.panel-dark_&]:text-amber-300'
+    }
+    if (kind === 'cancelled' || kind === 'plan_bad') {
       return 'bg-rose-100 text-rose-700 [.panel-dark_&]:bg-rose-500/15 [.panel-dark_&]:text-rose-300'
     }
     return 'bg-orange-100 text-orange-700 [.panel-dark_&]:bg-orange-500/15 [.panel-dark_&]:text-orange-300'
   }
 
-  function toneIcon(type: NotificationType) {
-    if (type === 'payment_approved') return 'check'
-    if (type === 'payment_rejected') return 'close'
+  function toneIcon(n: AppNotification) {
+    const kind = detectEventKind(n)
+    if (kind === 'delivered' || kind === 'payment' || kind === 'plan_ok') return 'check'
+    if (kind === 'cancelled' || kind === 'plan_bad') return 'close'
     return 'cart'
   }
 
@@ -302,8 +323,8 @@ export default function NotificationsBell({
                     !n.read_at ? 'bg-orange-50/40 [.panel-dark_&]:bg-orange-500/5' : ''
                   }`}
                 >
-                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${toneBadge(n.type)}`}>
-                    <Icon name={toneIcon(n.type)} className="h-4 w-4" />
+                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${toneBadge(n)}`}>
+                    <Icon name={toneIcon(n)} className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">

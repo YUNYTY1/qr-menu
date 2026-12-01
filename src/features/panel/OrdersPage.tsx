@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { errMsg } from '@/lib/errors'
@@ -27,6 +27,9 @@ interface OrderRow {
   total: number
   status: string
   payment_status?: 'pending' | 'paid'
+  payment_confirmed_at?: string | null
+  delivered_at?: string | null
+  cancelled_at?: string | null
   cancel_reason?: string | null
   created_at: string
 }
@@ -34,6 +37,13 @@ interface OrderRow {
 interface BranchRow { id: string; name: string; is_active: boolean }
 
 type Range = 'today' | '7' | '30' | 'all'
+type StaffAction =
+  | 'confirm_payment'
+  | 'mark_delivered'
+  | 'confirm_and_deliver'
+  | 'cancel_order'
+  | 'reopen_order'
+  | 'unconfirm_payment'
 
 const PAGE = 30
 
@@ -54,14 +64,18 @@ function rangeStart(range: Range): string | null {
   return d.toISOString()
 }
 
-const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('es-PE', {
+const fmtDateTime = (iso?: string | null) => {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleString('es-PE', {
     timeZone: 'America/Lima',
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   })
+}
 
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Pendiente',
@@ -198,7 +212,35 @@ export default function OrdersPage() {
     }
   }, [restaurant.id, branch, range, debounced])
 
-  
+  const summary = useMemo(() => {
+    let paidTotal = 0
+    let paidCount = 0
+    let unpaidCount = 0
+    let deliveredCount = 0
+    let cancelledCount = 0
+
+    for (const o of orders) {
+      const amt = Number(o.total) || 0
+      const isCancelled = o.status === 'cancelled' || o.status === 'canceled'
+      const isDelivered = o.status === 'delivered'
+      const isPaid = o.payment_status === 'paid'
+
+      if (isCancelled) cancelledCount += 1
+      if (isDelivered) deliveredCount += 1
+
+      if (!isCancelled) {
+        if (isPaid) {
+          paidTotal += amt
+          paidCount += 1
+        } else {
+          unpaidCount += 1
+        }
+      }
+    }
+
+    return { paidTotal, paidCount, unpaidCount, deliveredCount, cancelledCount }
+  }, [orders])
+
   async function loadMore() {
     const id = ++reqId.current
     setLoadingMore(true)
@@ -224,7 +266,7 @@ export default function OrdersPage() {
 
   async function runStaffAction(
     orderId: string,
-    action: 'confirm_payment' | 'mark_delivered' | 'confirm_and_deliver' | 'cancel_order',
+    action: StaffAction,
     cancelReason?: string
   ) {
     setBusyOrderId(orderId)
@@ -240,6 +282,9 @@ export default function OrdersPage() {
       const updated = data as {
         status?: string
         payment_status?: 'pending' | 'paid'
+        payment_confirmed_at?: string | null
+        delivered_at?: string | null
+        cancelled_at?: string | null
         cancel_reason?: string | null
       }
 
@@ -250,7 +295,11 @@ export default function OrdersPage() {
                 ...row,
                 status: updated.status ?? row.status,
                 payment_status: updated.payment_status ?? row.payment_status,
-                cancel_reason: updated.cancel_reason ?? row.cancel_reason,
+                payment_confirmed_at:
+                  'payment_confirmed_at' in updated ? updated.payment_confirmed_at : row.payment_confirmed_at,
+                delivered_at: 'delivered_at' in updated ? updated.delivered_at : row.delivered_at,
+                cancelled_at: 'cancelled_at' in updated ? updated.cancelled_at : row.cancelled_at,
+                cancel_reason: 'cancel_reason' in updated ? updated.cancel_reason : row.cancel_reason,
               }
             : row
         )
@@ -307,6 +356,38 @@ export default function OrdersPage() {
 
       {!loading && !error && (
         <>
+          {/* Resumen rápido de caja / operación */}
+          <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3 [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
+              <p className="text-[11px] font-semibold text-slate-500 [.panel-dark_&]:text-slate-400">Cobrado (vista)</p>
+              <p className="mt-1 text-base font-extrabold text-emerald-700 [.panel-dark_&]:text-emerald-400">
+                {money(cur, summary.paidTotal)}
+              </p>
+              <p className="text-[11px] text-slate-400">{summary.paidCount} pagados</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3 [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
+              <p className="text-[11px] font-semibold text-slate-500 [.panel-dark_&]:text-slate-400">Por cobrar</p>
+              <p className="mt-1 text-base font-extrabold text-slate-900 [.panel-dark_&]:text-white">
+                {summary.unpaidCount}
+              </p>
+              <p className="text-[11px] text-slate-400">pedidos activos</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3 [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
+              <p className="text-[11px] font-semibold text-slate-500 [.panel-dark_&]:text-slate-400">Entregados</p>
+              <p className="mt-1 text-base font-extrabold text-slate-900 [.panel-dark_&]:text-white">
+                {summary.deliveredCount}
+              </p>
+              <p className="text-[11px] text-slate-400">completados</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3 [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
+              <p className="text-[11px] font-semibold text-slate-500 [.panel-dark_&]:text-slate-400">Cancelados</p>
+              <p className="mt-1 text-base font-extrabold text-rose-700 [.panel-dark_&]:text-rose-400">
+                {summary.cancelledCount}
+              </p>
+              <p className="text-[11px] text-slate-400">en la vista</p>
+            </div>
+          </div>
+
           <p className="mb-3 text-sm text-slate-500 [.panel-dark_&]:text-slate-400">
             {count} {count === 1 ? 'pedido' : 'pedidos'}
             {branch !== 'all' && branch !== 'none' ? ` en ${branchName(branch)}` : ''}
@@ -327,6 +408,9 @@ export default function OrdersPage() {
               const isClosed = o.status === 'delivered' || o.status === 'cancelled' || o.status === 'canceled'
               const isPaid = o.payment_status === 'paid'
               const busy = busyOrderId === o.id
+              const paidAt = fmtDateTime(o.payment_confirmed_at)
+              const deliveredAt = fmtDateTime(o.delivered_at)
+              const cancelledAt = fmtDateTime(o.cancelled_at)
 
               return (
                 <Card key={o.id} className="!p-0 overflow-hidden">
@@ -391,6 +475,9 @@ export default function OrdersPage() {
                           <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Paga con:</span> {cur} {o.cash_amount}</p>
                         )}
                         {o.notes && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Indicaciones:</span> {o.notes}</p>}
+                        {paidAt && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Cobro confirmado:</span> {paidAt}</p>}
+                        {deliveredAt && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Entregado:</span> {deliveredAt}</p>}
+                        {cancelledAt && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Cancelado:</span> {cancelledAt}</p>}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -436,6 +523,28 @@ export default function OrdersPage() {
                               Cancelar pedido
                             </Button>
                           </>
+                        )}
+
+                        {canWrite && isPaid && !isClosed && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={busy}
+                            onClick={() => runStaffAction(o.id, 'unconfirm_payment')}
+                          >
+                            Revertir cobro
+                          </Button>
+                        )}
+
+                        {canWrite && isClosed && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={busy}
+                            onClick={() => runStaffAction(o.id, 'reopen_order')}
+                          >
+                            Reabrir pedido
+                          </Button>
                         )}
                       </div>
 

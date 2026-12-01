@@ -28,6 +28,9 @@ interface OrderRow {
   total: number
   status?: OrderStatus
   payment_status?: PaymentStatus
+  payment_confirmed_at?: string | null
+  delivered_at?: string | null
+  cancelled_at?: string | null
   cancel_reason?: string | null
   created_at: string
   restaurant?: { name: string; currency: string | null; logo_url: string | null } | null
@@ -42,8 +45,17 @@ const CANCEL_REASONS = [
   'Otro motivo',
 ]
 
-function pinStorageKey(restaurantId?: string, orderId?: string) {
-  return restaurantId ? `underty_rider_pin_${restaurantId}` : `underty_rider_pin_order_${orderId ?? ''}`
+function fmtHoraLima(iso?: string | null): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleString('es-PE', {
+    timeZone: 'America/Lima',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 export default function OrderTicketPage() {
@@ -89,14 +101,15 @@ export default function OrderTicketPage() {
         restaurant: row.restaurant ?? row.restaurants ?? null,
       })
 
-      try {
-        localStorage.removeItem(pinStorageKey(row.restaurant_id, row.id))
-      } catch {
-        // ignorar errores de storage
+      if (row.restaurant_id) {
+        try {
+          localStorage.removeItem(`underty_rider_pin_${row.restaurant_id}`)
+        } catch {
+          // ignorar errores de storage
+        }
       }
       setVerifiedPin(null)
       setPinInput('')
-
       setLoading(false)
     })()
 
@@ -110,8 +123,8 @@ export default function OrderTicketPage() {
     setRiderErr(null)
     setRiderMsg(null)
     const clean = pinInput.trim()
-    if (!/^[0-9]{4,8}$/.test(clean)) {
-      setRiderErr('Ingresa un PIN numérico válido.')
+    if (!/^[0-9]{6}$/.test(clean)) {
+      setRiderErr('Ingresa el PIN de 6 dígitos del restaurante.')
       return
     }
     setVerifyingPin(true)
@@ -122,7 +135,7 @@ export default function OrderTicketPage() {
       })
       if (error) throw error
       if (!data) {
-        setRiderErr('PIN incorrecto para este restaurante.')
+        setRiderErr('PIN de 6 dígitos incorrecto para este restaurante.')
         return
       }
       setVerifiedPin(clean)
@@ -154,6 +167,9 @@ export default function OrderTicketPage() {
       const updated = data as {
         status?: OrderStatus
         payment_status?: PaymentStatus
+        payment_confirmed_at?: string | null
+        delivered_at?: string | null
+        cancelled_at?: string | null
         cancel_reason?: string | null
       }
 
@@ -163,6 +179,9 @@ export default function OrderTicketPage() {
               ...prev,
               status: updated.status ?? prev.status,
               payment_status: updated.payment_status ?? prev.payment_status,
+              payment_confirmed_at: updated.payment_confirmed_at ?? prev.payment_confirmed_at,
+              delivered_at: updated.delivered_at ?? prev.delivered_at,
+              cancelled_at: updated.cancelled_at ?? prev.cancelled_at,
               cancel_reason: updated.cancel_reason ?? prev.cancel_reason,
             }
           : prev
@@ -195,12 +214,10 @@ export default function OrderTicketPage() {
   const rawPhone = order.customer_phone?.trim() || ''
   const telDigits = rawPhone.replace(/\D/g, '')
   const waClientPhone = rawPhone ? cleanPhone(rawPhone) : ''
-  const dateStr = new Date(order.created_at).toLocaleString('es-PE', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const dateStr = fmtHoraLima(order.created_at) ?? ''
+  const paidAtStr = fmtHoraLima(order.payment_confirmed_at)
+  const deliveredAtStr = fmtHoraLima(order.delivered_at)
+  const cancelledAtStr = fmtHoraLima(order.cancelled_at)
 
   const statusText =
     order.status === 'delivered'
@@ -229,6 +246,15 @@ export default function OrderTicketPage() {
             <span className="rounded-full bg-white/15 px-2.5 py-1 text-white">Estado: {statusText}</span>
             <span className="rounded-full bg-white/15 px-2.5 py-1 text-white">{payText}</span>
           </div>
+
+          {(paidAtStr || deliveredAtStr || cancelledAtStr) && (
+            <div className="mt-3 space-y-0.5 text-[11px] text-stone-300">
+              {paidAtStr && <p>Cobro confirmado: {paidAtStr}</p>}
+              {deliveredAtStr && <p>Entregado: {deliveredAtStr}</p>}
+              {cancelledAtStr && <p>Cancelado: {cancelledAtStr}</p>}
+            </div>
+          )}
+
           {(order.status === 'cancelled' || order.status === 'canceled') && order.cancel_reason && (
             <p className="mt-2 rounded-xl bg-red-500/20 px-3 py-2 text-xs text-red-100">
               Motivo: {order.cancel_reason}
@@ -328,16 +354,16 @@ export default function OrderTicketPage() {
                 {!verifiedPin ? (
                   <div className="space-y-2.5">
                     <p className="text-xs text-stone-600">
-                      Ingresa el PIN de reparto del local para habilitar las acciones de entrega y cobro.
+                      Ingresa el PIN de 6 dígitos del local para habilitar las acciones de entrega y cobro.
                     </p>
                     <div className="flex gap-2">
                       <input
                         type="password"
                         inputMode="numeric"
-                        maxLength={8}
+                        maxLength={6}
                         value={pinInput}
-                        onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
-                        placeholder="PIN del local"
+                        onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="PIN de 6 dígitos"
                         className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
                       />
                       <button
@@ -356,9 +382,7 @@ export default function OrderTicketPage() {
                       <span>PIN validado en esta boleta</span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setVerifiedPin(null)
-                        }}
+                        onClick={() => setVerifiedPin(null)}
                         className="underline hover:text-stone-800"
                       >
                         Bloquear

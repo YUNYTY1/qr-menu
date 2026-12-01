@@ -3,68 +3,93 @@ import { supabase } from '@/lib/supabase'
 import { errMsg } from '@/lib/errors'
 import { Button } from '@/components/ui/Button'
 import { Card, useToast } from '@/components/ui/Feedback'
-import { Field, Input } from '@/components/ui/Form'
+import { Input } from '@/components/ui/Form'
 
 export default function DeliveryPinCard({
   restaurantId,
-  disabled,
+  canWrite,
 }: {
   restaurantId: string
-  disabled?: boolean
+  canWrite: boolean
 }) {
   const toast = useToast()
   const [pin, setPin] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [hasActivePin, setHasActivePin] = useState(false)
 
   async function handleSave(e: FormEvent) {
     e.preventDefault()
-    setErr(null)
+    if (!canWrite) return
+
     const clean = pin.trim()
-    if (clean && !/^[0-9]{4,8}$/.test(clean)) {
-      return setErr('Ingresa entre 4 y 8 números (o déjalo vacío para desactivar el PIN).')
+    if (clean !== '' && !/^[0-9]{6}$/.test(clean)) {
+      toast('El PIN debe tener exactamente 6 dígitos numéricos.')
+      return
     }
-    setBusy(true)
+
+    setSaving(true)
     try {
       const { error } = await supabase.rpc('set_restaurant_delivery_pin', {
         p_restaurant_id: restaurantId,
-        p_pin: clean || null,
+        p_pin: clean === '' ? null : clean,
       })
       if (error) throw error
+
       setPin('')
-      toast(clean ? 'PIN de reparto actualizado' : 'PIN de reparto desactivado')
-    } catch (e2) {
-      setErr(errMsg(e2))
+      if (clean === '') {
+        setHasActivePin(false)
+        toast('PIN de reparto desactivado.')
+      } else {
+        setHasActivePin(true)
+        toast('PIN de 6 dígitos guardado para este restaurante.')
+      }
+    } catch (err) {
+      toast(errMsg(err))
     } finally {
-      setBusy(false)
+      setSaving(false)
     }
   }
 
   return (
-    <form onSubmit={handleSave}>
-      <Card className="space-y-4">
+    <Card className="mt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold">PIN de reparto para motorizados</h2>
-          <p className="text-xs text-slate-500">
-            Permite que tus motorizados confirmen cobro, entrega o cancelación desde la boleta sin acceder al panel. Por seguridad, el PIN actual no se muestra.
+          <h3 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">
+            PIN de reparto para motorizados
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
+            Debe tener exactamente 6 dígitos. Se pide en cada boleta para confirmar cobro, entrega o cancelación. Por seguridad, el PIN actual no se muestra.
           </p>
         </div>
-        <Field label="Nuevo PIN (4 a 8 dígitos)" hint="Déjalo vacío y guarda para desactivarlo.">
+        {hasActivePin && (
+          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 [.panel-dark_&]:bg-emerald-500/15 [.panel-dark_&]:text-emerald-300">
+            PIN activo (6 dígitos)
+          </span>
+        )}
+      </div>
+
+      <form onSubmit={handleSave} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="flex-1">
+          <label className="mb-1 block text-xs font-semibold text-slate-700 [.panel-dark_&]:text-slate-200">
+            Nuevo PIN (6 dígitos)
+          </label>
           <Input
             type="password"
             inputMode="numeric"
-            maxLength={8}
-            placeholder="Ej.: 4829"
+            maxLength={6}
+            placeholder="Ej.: 482910"
             value={pin}
-            disabled={disabled}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+            disabled={!canWrite || saving}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
           />
-        </Field>
-        {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
-        <Button type="submit" loading={busy} disabled={disabled}>
+          <p className="mt-1 text-[11px] text-slate-400">
+            Déjalo vacío y guarda para desactivarlo.
+          </p>
+        </div>
+        <Button type="submit" loading={saving} disabled={!canWrite}>
           Guardar PIN
         </Button>
-      </Card>
-    </form>
+      </form>
+    </Card>
   )
 }
