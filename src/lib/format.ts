@@ -7,7 +7,12 @@ export function slugify(s: string): string {
 
 export function fmtDate(d: string | null | undefined): string {
   if (!d) return '—'
-  const [y, m, day] = d.slice(0, 10).split('-')
+  // Una fecha sola (2026-11-30) se muestra tal cual.
+  // Una fecha con hora viene en UTC y se convierte a la hora de Perú.
+  const date = d.length > 10
+    ? new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
+    : d
+  const [y, m, day] = date.slice(0, 10).split('-')
   return `${day}/${m}/${y}`
 }
 

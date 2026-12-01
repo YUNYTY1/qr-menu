@@ -20,7 +20,22 @@ export async function uploadProof(restaurantId: string, file: File): Promise<str
   return path
 }
 
+/**
+ * Borra un comprobante recién subido cuyo pago no se llegó a registrar.
+ * El servidor impide borrar los que ya están asociados a una orden.
+ * Nunca lanza error, para no ocultar el motivo por el que falló el pago.
+ */
+export async function removeProof(path: string): Promise<void> {
+  try {
+    const { error } = await supabase.storage.from('payment-proofs').remove([path])
+    if (error) console.error('No se pudo borrar el comprobante sin usar:', error)
+  } catch (e) {
+    console.error('No se pudo borrar el comprobante sin usar:', e)
+  }
+}
+
 export async function proofUrl(path: string): Promise<string | null> {
-  const { data } = await supabase.storage.from('payment-proofs').createSignedUrl(path, 3600)
+  const { data, error } = await supabase.storage.from('payment-proofs').createSignedUrl(path, 3600)
+  if (error) console.error('No se pudo crear el enlace del comprobante:', error)
   return data?.signedUrl ?? null
 }

@@ -6,7 +6,7 @@ import { errMsg } from '@/lib/errors'
 import { useData } from '@/hooks/useData'
 import { effStatus, one } from '@/lib/status'
 import { fmtDate, money, todayLima } from '@/lib/format'
-import { uploadProof } from '@/lib/proofs'
+import { removeProof, uploadProof } from '@/lib/proofs'
 import { cleanPhone } from '@/lib/wa'
 import type { Payment, Plan, Subscription } from '@/types'
 import {
@@ -157,9 +157,19 @@ export default function PlanPage() {
   const pendingUpgrade = orders.some((o) => o.kind === 'upgrade' && o.status === 'pending')
   const canUpgrade = !!upgradeTarget && upgradeCost > 0 && status === 'activo' && !!sub?.end_date && !isSuperadmin
 
-  const pendingSetup = orders.some((o) => o.kind === 'menu_setup' && o.status === 'pending')
+  // Solo se permite un pago de plan en revisión a la vez
+  const pendingPlan = orders.some((o) => o.status === 'pending' && o.kind !== 'menu_setup')
+  const pendingSetup = orders.some(
+    (o) => o.status === 'pending' && (o.kind === 'menu_setup' || (o as { note?: string | null }).note?.startsWith('Incluye configuración de carta')),
+  )
   const latestPaidSetup = orders.find((o) => o.kind === 'menu_setup' && o.status === 'paid')
-  const canOrderSetup = (status === 'activo' || status === 'pendiente') && setupPrice > 0 && !isSuperadmin
+  const canOrderSetup = (status === 'activo' || status === 'pendiente' || pendingPlan) && setupPrice > 0 && !isSuperadmin
+  // Con el plan activo solo se renueva cuando faltan 3 días o menos
+  const tooEarly = status === 'activo' && days !== null && days > 3
+  const renewFrom = tooEarly && sub?.end_date
+    ? new Date(Date.parse(`${sub.end_date}T00:00:00Z`) - 3 * 86400000).toISOString().slice(0, 10)
+    : null
+  const canPayPlan = !pendingPlan && !tooEarly
 
   async function payMP() {
     if (!chosen) return
@@ -194,7 +204,11 @@ export default function PlanPage() {
         p_plan: upgradeTarget.id,
         p_proof_path: path,
         p_note: upNote.trim() || null,
-      }))
+      })).catch(async (e) => {
+        // No se registró el pago: se borra la imagen recién subida
+        await removeProof(path)
+        throw e
+      })
       toast('Comprobante enviado. Activaremos tu mejora apenas lo confirmemos.')
       setUpFile(null); setUpNote(''); setShowUpgrade(false)
       if (upFileRef.current) upFileRef.current.value = ''
@@ -211,7 +225,11 @@ export default function PlanPage() {
         p_restaurant: restaurant.id,
         p_proof_path: path,
         p_note: setupNote.trim() || null,
-      }))
+      })).catch(async (e) => {
+        // No se registró el pago: se borra la imagen recién subida
+        await removeProof(path)
+        throw e
+      })
       toast('Comprobante enviado. Te contactaremos para configurar tu carta apenas confirmemos el pago.')
       setSetupFile(null); setSetupNote(''); setShowSetup(false)
       if (setupFileRef.current) setupFileRef.current.value = ''
@@ -232,7 +250,11 @@ export default function PlanPage() {
         p_proof_path: path,
         p_note: note.trim() || null,
         p_menu_setup: setupMenu,
-      }))
+      })).catch(async (e) => {
+        // No se registró el pago: se borra la imagen recién subida
+        await removeProof(path)
+        throw e
+      })
       toast('Comprobante enviado. Te activaremos el plan apenas lo confirmemos.')
       setFile(null); setNote(''); setSetupMenu(false); setShowManual(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -381,6 +403,10 @@ export default function PlanPage() {
                   <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">
                     Tu solicitud de mejora está en revisión. Activaremos el plan apenas confirmemos tu pago.
                   </p>
+                ) : pendingPlan ? (
+                  <p className="text-xs text-slate-600 [.panel-dark_&]:text-slate-400">
+                    Tienes un pago en revisión. Podrás mejorar tu plan cuando lo confirmemos.
+                  </p>
                 ) : hasManual ? (
                   <Button className="w-full justify-center" onClick={() => setShowUpgrade((v) => !v)}>
                     {showUpgrade ? 'Ocultar formulario' : `Mejorar a ${upgradeTarget.name} por ${money('S/', upgradeCost)}`}
@@ -393,7 +419,7 @@ export default function PlanPage() {
                 )}
               </div>
 
-              {showUpgrade && hasManual && !pendingUpgrade &&
+              {showUpgrade && hasManual && !pendingPlan &&
                 renderPaymentDetails(
                   upgradeCost,
                   'Sube la captura del pago. Confirmamos y activamos tu mejora normalmente en pocas horas.',
@@ -599,7 +625,19 @@ export default function PlanPage() {
             <span className="text-3xl font-extrabold tracking-tight text-slate-900 [.panel-dark_&]:text-white">{money('S/', total)}</span>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          {pendingPlan && (
+            <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-3 text-sm font-medium text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">
+              Recibimos tu comprobante y está en revisión. Podrás enviar otro pago cuando lo confirmemos o lo rechacemos.
+            </p>
+          )}
+
+          {!pendingPlan && tooEarly && (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d] [.panel-dark_&]:text-slate-300">
+              Tu plan está activo. Podrás renovarlo desde el <strong>{fmtDate(renewFrom)}</strong> (3 días antes de que venza).
+            </p>
+          )}
+
+          <div className={canPayPlan ? 'flex flex-wrap gap-3' : 'hidden'}>
             {settings.mp_enabled && (
               <Button loading={busy === 'mp'} disabled={total <= 0} onClick={payMP}>
                 Pagar con tarjeta (Mercado Pago)
@@ -623,7 +661,7 @@ export default function PlanPage() {
             </p>
           )}
 
-          {showManual && hasManual &&
+          {showManual && hasManual && canPayPlan &&
             renderPaymentDetails(
               total,
               'Sube la captura del pago. Confirmamos y activamos tu plan normalmente en pocas horas.',
