@@ -13,6 +13,23 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   tarjeta: 'Tarjeta',
 }
 
+// ✏️ ICONOS DEL MENSAJE DE WHATSAPP: cambia aquí lo que está entre comillas.
+const ICONOS = {
+  pedido: '🔔',
+  productos: '🛒',
+  total: '💰',
+  pago: '💳',
+  delivery: '🛵',
+  recojo: '🛍️',
+  cliente: '👤',
+  telefono: '📞',
+  direccion: '🏠',
+  referencia: '📌',
+  gps: '📍',
+  notas: '📝',
+  ticket: '🧾',
+}
+
 export function cleanPhone(raw: string): string {
   const d = raw.replace(/\D/g, '')
   if (!d) return ''
@@ -44,47 +61,44 @@ export function buildOrderMessage(o: {
   currency: string
   notes?: string
 }): string {
-  const rows = o.lines.map((l) => `• ${l.qty}x ${l.name} — ${o.currency} ${(l.price * l.qty).toFixed(2)}`)
-  const cleanCustPhone = o.customerPhone?.trim() || ''
+  // "> " al inicio de una línea crea el bloque con barrita en WhatsApp.
+  // Se quitan los saltos de línea para que el texto no se salga del bloque.
+  const quote = (text: string) => `> ${text.replace(/\s*\n\s*/g, ' ')}`
 
-  const deliveryLines =
-    o.deliveryType === 'delivery'
-      ? [
-          `*Entrega:* Delivery`,
-          `*Cliente:* ${o.customerName.trim()}`,
-          ...(cleanCustPhone ? [`*Teléfono:* ${cleanCustPhone}`] : []),
-          `*Dirección:* ${o.address?.trim() || ''}${o.reference?.trim() ? ` (Ref: ${o.reference.trim()})` : ''}`,
-          ...(o.locationUrl ? [`*Ubicación GPS:* ${o.locationUrl}`] : []),
-        ]
-      : [
-          `*Entrega:* Recojo en tienda`,
-          `*Cliente:* ${o.customerName.trim()}`,
-          ...(cleanCustPhone ? [`*Teléfono:* ${cleanCustPhone}`] : []),
-        ]
+  const rows = o.lines.map((l) =>
+    quote(`${l.qty}x ${l.name} — ${o.currency} ${(l.price * l.qty).toFixed(2)}`),
+  )
+  const phone = o.customerPhone?.trim() || ''
+  const address = o.address?.trim() || ''
+  const reference = o.reference?.trim() || ''
+  const notes = o.notes?.trim() || ''
+  const isDelivery = o.deliveryType === 'delivery'
 
-  const paymentLine =
+  const payment =
     o.paymentMethod === 'efectivo' && o.cashAmount?.trim()
-      ? `*Pago:* Efectivo (paga con ${o.currency} ${o.cashAmount.trim()})`
-      : `*Pago:* ${PAYMENT_LABELS[o.paymentMethod]}`
-
-  const header = o.orderNumber
-    ? `*🧾 NUEVO PEDIDO #${o.orderNumber} — ${o.restaurant}*${o.branch ? ` (${o.branch})` : ''}`
-    : `*🧾 NUEVO PEDIDO — ${o.restaurant}*${o.branch ? ` (${o.branch})` : ''}`
+      ? `Efectivo (paga con ${o.currency} ${o.cashAmount.trim()})`
+      : PAYMENT_LABELS[o.paymentMethod]
 
   return [
-    header,
+    `${ICONOS.pedido} *NUEVO PEDIDO${o.orderNumber ? ` #${o.orderNumber}` : ''}*`,
+    `_${o.restaurant.trim()}${o.branch ? ` (${o.branch.trim()})` : ''}_`,
     '',
-    '*Productos:*',
+    `${ICONOS.productos} *PRODUCTOS*`,
     ...rows,
     '',
-    ...deliveryLines,
-    paymentLine,
-    ...(o.notes?.trim() ? [`*Indicaciones:* ${o.notes.trim()}`] : []),
+    `${ICONOS.total} *TOTAL ESTIMADO: ${o.currency} ${o.total.toFixed(2)}*`,
+    `${ICONOS.pago} *Pago:* ${payment}`,
     '',
-    `*Total estimado: ${o.currency} ${o.total.toFixed(2)}*`,
-    ...(o.ticketUrl ? ['', '📲 *Ver comanda / ticket:*', o.ticketUrl] : []),
+    isDelivery ? `${ICONOS.delivery} *DELIVERY*` : `${ICONOS.recojo} *RECOJO EN TIENDA*`,
+    quote(`${ICONOS.cliente} ${o.customerName.trim()}`),
+    ...(phone ? [quote(`${ICONOS.telefono} ${phone}`)] : []),
+    ...(isDelivery && address ? [quote(`${ICONOS.direccion} ${address}`)] : []),
+    ...(isDelivery && reference ? [quote(`${ICONOS.referencia} Ref: ${reference}`)] : []),
+    ...(notes ? ['', `${ICONOS.notas} *Indicaciones:*`, quote(notes)] : []),
+    ...(isDelivery && o.locationUrl ? ['', `${ICONOS.gps} *Ubicación:*`, o.locationUrl] : []),
+    ...(o.ticketUrl ? ['', `${ICONOS.ticket} *Ver ticket:*`, o.ticketUrl] : []),
   ].join('\n')
 }
 
 export const whatsappUrl = (phone: string, text: string) =>
-  `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(text)}`
+  `https://api.whatsapp.com/send?phone=${cleanPhone(phone)}&text=${encodeURIComponent(text)}`
