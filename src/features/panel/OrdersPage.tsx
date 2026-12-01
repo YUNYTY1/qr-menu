@@ -144,6 +144,61 @@ export default function OrdersPage() {
     })
   }, [restaurant.id, branch, range, debounced]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Actualización en tiempo real en la vista de Pedidos (sin F5)
+  useEffect(() => {
+    if (!restaurant.id) return
+
+    const chName = `orders_live_${restaurant.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    const ch = supabase
+      .channel(chName)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'orders',
+          filter: `restaurant_id=eq.${restaurant.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === 'UPDATE') {
+            const updated = payload.new as Partial<OrderRow> & { id: string }
+            if (!updated?.id) return
+            setOrders((prev) =>
+              prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
+            )
+          } else if (payload.eventType === 'INSERT') {
+            const incoming = payload.new as OrderRow
+            if (!incoming?.id) return
+            const matchesBranch =
+              branch === 'all' ||
+              (branch === 'none' && !incoming.branch_id) ||
+              incoming.branch_id === branch
+            const matchesSearch =
+              !debounced ||
+              incoming.customer_name.toLowerCase().includes(debounced.toLowerCase())
+            const since = rangeStart(range)
+            const matchesRange =
+              !since || new Date(incoming.created_at).getTime() >= new Date(since).getTime()
+
+            if (matchesBranch && matchesSearch && matchesRange) {
+              setOrders((prev) => {
+                if (prev.some((r) => r.id === incoming.id)) return prev
+                return [incoming, ...prev]
+              })
+              setCount((c) => c + 1)
+            }
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      void ch.unsubscribe()
+      void supabase.removeChannel(ch)
+    }
+  }, [restaurant.id, branch, range, debounced])
+
+  
   async function loadMore() {
     const id = ++reqId.current
     setLoadingMore(true)

@@ -19,6 +19,7 @@ export function Footer() {
           <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
             {NAV.map(([label, href]) => <a key={href} href={href} className="hover:text-accent">{label}</a>)}
             <Link to="/login" className="hover:text-accent">Iniciar sesión</Link>
+            <Link to="/privacidad" className="hover:text-accent">Privacidad</Link>
           </nav>
         </div>
         <p className="mt-8 border-t border-white/10 pt-6 text-sm text-gray-300">© {new Date().getFullYear()} Grupo Underty</p>
