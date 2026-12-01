@@ -6,7 +6,7 @@ import { money, todayLima } from '@/lib/format'
 import { prettyTitle } from '@/lib/text'
 import { PAYMENT_LABELS, type DeliveryType, type PaymentMethod } from '@/lib/wa'
 import { Button } from '@/components/ui/Button'
-import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, Pill } from '@/components/ui/Feedback'
+import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Form'
 import { useRestaurant } from './RestaurantContext'
 
@@ -26,6 +26,8 @@ interface OrderRow {
   items: Array<{ id: string; name: string; price: number; qty: number }>
   total: number
   status: string
+  payment_status?: 'pending' | 'paid'
+  cancel_reason?: string | null
   created_at: string
 }
 
@@ -34,6 +36,14 @@ interface BranchRow { id: string; name: string; is_active: boolean }
 type Range = 'today' | '7' | '30' | 'all'
 
 const PAGE = 30
+
+const CANCEL_REASONS = [
+  'Cliente no contesta',
+  'Cancelado por el cliente',
+  'Sin stock / insumo agotado',
+  'Dirección o ubicación incorrecta',
+  'Otro motivo',
+]
 
 /** Inicio del rango en hora de Lima (UTC-5, sin horario de verano) */
 function rangeStart(range: Range): string | null {
@@ -54,6 +64,7 @@ const fmtDateTime = (iso: string) =>
   })
 
 const STATUS_LABEL: Record<string, string> = {
+  pending: 'Pendiente',
   confirmed: 'Confirmado',
   delivered: 'Entregado',
   cancelled: 'Cancelado',
@@ -61,7 +72,8 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 export default function OrdersPage() {
-  const { restaurant } = useRestaurant()
+  const { restaurant, canWrite } = useRestaurant()
+  const toast = useToast()
   const cur = restaurant.currency || 'S/'
 
   const [branches, setBranches] = useState<BranchRow[]>([])
@@ -71,14 +83,19 @@ export default function OrdersPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [branch, setBranch] = useState<string>('all') // 'all' | 'none' | id de sucursal
+  const [branch, setBranch] = useState<string>('all')
   const [range, setRange] = useState<Range>('7')
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
+
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
+  const [cancelingId, setCancelingId] = useState<string | null>(null)
+  const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0])
+  const [customReason, setCustomReason] = useState('')
+
   const reqId = useRef(0)
 
-  // Sucursales del restaurante (para el filtro y para mostrar el nombre en cada pedido)
   useEffect(() => {
     let alive = true
     supabase
@@ -90,7 +107,6 @@ export default function OrdersPage() {
     return () => { alive = false }
   }, [restaurant.id])
 
-  // Pequeña espera al escribir en el buscador
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300)
     return () => clearTimeout(t)
@@ -115,7 +131,6 @@ export default function OrdersPage() {
     return q
   }
 
-  // Al cambiar un filtro se vuelve a cargar desde el principio
   useEffect(() => {
     const id = ++reqId.current
     setLoading(true)
@@ -150,6 +165,49 @@ export default function OrdersPage() {
       setCount(c ?? 0)
       setLoading(false)
     })
+  }
+
+  async function runStaffAction(
+    orderId: string,
+    action: 'confirm_payment' | 'mark_delivered' | 'confirm_and_deliver' | 'cancel_order',
+    cancelReason?: string
+  ) {
+    setBusyOrderId(orderId)
+    try {
+      const { data, error: err } = await supabase.rpc('update_order_lifecycle', {
+        p_order_id: orderId,
+        p_action: action,
+        p_pin: null,
+        p_cancel_reason: cancelReason ?? null,
+      })
+      if (err) throw err
+
+      const updated = data as {
+        status?: string
+        payment_status?: 'pending' | 'paid'
+        cancel_reason?: string | null
+      }
+
+      setOrders((prev) =>
+        prev.map((row) =>
+          row.id === orderId
+            ? {
+                ...row,
+                status: updated.status ?? row.status,
+                payment_status: updated.payment_status ?? row.payment_status,
+                cancel_reason: updated.cancel_reason ?? row.cancel_reason,
+              }
+            : row
+        )
+      )
+      setCancelingId(null)
+      setCustomReason('')
+      toast('Pedido actualizado')
+    } catch (e) {
+      toast(errMsg(e))
+    } finally {
+      setBusyOrderId(null)
+    }
   }
 
   const branchName = (id: string | null) =>
@@ -211,11 +269,18 @@ export default function OrdersPage() {
               const open = openId === o.id
               const bName = branchName(o.branch_id)
               const units = o.items.reduce((s, i) => s + Number(i.qty), 0)
+              const isClosed = o.status === 'delivered' || o.status === 'cancelled' || o.status === 'canceled'
+              const isPaid = o.payment_status === 'paid'
+              const busy = busyOrderId === o.id
+
               return (
                 <Card key={o.id} className="!p-0 overflow-hidden">
                   <button
                     type="button"
-                    onClick={() => setOpenId(open ? null : o.id)}
+                    onClick={() => {
+                      setOpenId(open ? null : o.id)
+                      if (cancelingId === o.id) setCancelingId(null)
+                    }}
                     aria-expanded={open}
                     className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left transition hover:bg-slate-50 [.panel-dark_&]:hover:bg-slate-800/60"
                   >
@@ -226,7 +291,12 @@ export default function OrdersPage() {
                         </span>
                         {bName && <Pill tone="slate">{bName}</Pill>}
                         <Pill tone="slate">{o.delivery_type === 'delivery' ? 'Delivery' : 'Recojo'}</Pill>
-                        {STATUS_LABEL[o.status] && <Pill tone="amber">{STATUS_LABEL[o.status]}</Pill>}
+                        <Pill tone={o.status === 'delivered' ? 'green' : o.status === 'cancelled' || o.status === 'canceled' ? 'red' : 'amber'}>
+                          {STATUS_LABEL[o.status] ?? o.status}
+                        </Pill>
+                        <Pill tone={isPaid ? 'green' : 'slate'}>
+                          {isPaid ? 'Pagado' : 'Por cobrar'}
+                        </Pill>
                       </div>
                       <p className="mt-1.5 truncate text-sm font-semibold text-slate-900 [.panel-dark_&]:text-white">
                         {o.customer_name}
@@ -242,6 +312,12 @@ export default function OrdersPage() {
 
                   {open && (
                     <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 p-4 text-sm [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
+                      {(o.status === 'cancelled' || o.status === 'canceled') && o.cancel_reason && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 [.panel-dark_&]:border-red-900/50 [.panel-dark_&]:bg-red-950/40 [.panel-dark_&]:text-red-300">
+                          <span className="font-semibold">Motivo de cancelación:</span> {o.cancel_reason}
+                        </div>
+                      )}
+
                       <ul className="space-y-1.5 text-slate-800 [.panel-dark_&]:text-slate-200">
                         {o.items.map((i, k) => (
                           <li key={`${i.id}-${k}`} className="flex justify-between gap-3">
@@ -250,6 +326,7 @@ export default function OrdersPage() {
                           </li>
                         ))}
                       </ul>
+
                       <div className="space-y-1 border-t border-slate-200 pt-3 text-slate-700 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:text-slate-300">
                         {o.customer_phone && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Teléfono:</span> {o.customer_phone}</p>}
                         {o.delivery_type === 'delivery' && o.address && (
@@ -260,13 +337,94 @@ export default function OrdersPage() {
                         )}
                         {o.notes && <p><span className="font-semibold text-slate-900 [.panel-dark_&]:text-white">Indicaciones:</span> {o.notes}</p>}
                       </div>
-                      <Link
-                        to={`/pedido/${o.id}`}
-                        target="_blank"
-                        className="inline-flex rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-700"
-                      >
-                        Ver comanda ↗
-                      </Link>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Link
+                          to={`/pedido/${o.id}`}
+                          target="_blank"
+                          className="inline-flex rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-200 [.panel-dark_&]:hover:bg-slate-700"
+                        >
+                          Ver comanda ↗
+                        </Link>
+
+                        {canWrite && !isClosed && (
+                          <>
+                            {!isPaid && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                loading={busy}
+                                onClick={() => runStaffAction(o.id, 'confirm_payment')}
+                              >
+                                Confirmar pago
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              loading={busy}
+                              onClick={() =>
+                                runStaffAction(o.id, !isPaid ? 'confirm_and_deliver' : 'mark_delivered')
+                              }
+                            >
+                              {!isPaid ? 'Cobrado y entregado' : 'Marcar entregado'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => {
+                                setCancelingId(cancelingId === o.id ? null : o.id)
+                                setSelectedReason(CANCEL_REASONS[0])
+                                setCustomReason('')
+                              }}
+                            >
+                              Cancelar pedido
+                            </Button>
+                          </>
+                        )}
+                      </div>
+
+                      {canWrite && !isClosed && cancelingId === o.id && (
+                        <div className="space-y-2 rounded-xl border border-red-200 bg-white p-3 [.panel-dark_&]:border-red-900/50 [.panel-dark_&]:bg-slate-900">
+                          <label className="block text-xs font-semibold text-slate-700 [.panel-dark_&]:text-slate-200">
+                            Motivo de cancelación
+                          </label>
+                          <Select
+                            value={selectedReason}
+                            onChange={(e) => setSelectedReason(e.target.value)}
+                            className="!rounded-lg !text-xs"
+                          >
+                            {CANCEL_REASONS.map((r) => (
+                              <option key={r} value={r}>{r}</option>
+                            ))}
+                          </Select>
+                          {selectedReason === 'Otro motivo' && (
+                            <Input
+                              placeholder="Escribe el motivo..."
+                              maxLength={200}
+                              value={customReason}
+                              onChange={(e) => setCustomReason(e.target.value)}
+                              className="!rounded-lg !text-xs"
+                            />
+                          )}
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              loading={busy}
+                              onClick={() => {
+                                const reason = selectedReason === 'Otro motivo' ? customReason.trim() : selectedReason
+                                if (!reason) return toast('Indica un motivo de cancelación.')
+                                runStaffAction(o.id, 'cancel_order', reason)
+                              }}
+                            >
+                              Confirmar cancelación
+                            </Button>
+                            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setCancelingId(null)}>
+                              Cerrar
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </Card>
