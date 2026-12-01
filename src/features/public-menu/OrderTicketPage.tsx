@@ -89,8 +89,13 @@ export default function OrderTicketPage() {
         restaurant: row.restaurant ?? row.restaurants ?? null,
       })
 
-      const saved = localStorage.getItem(pinStorageKey(row.restaurant_id, row.id))
-      if (saved) setVerifiedPin(saved)
+      try {
+        localStorage.removeItem(pinStorageKey(row.restaurant_id, row.id))
+      } catch {
+        // ignorar errores de storage
+      }
+      setVerifiedPin(null)
+      setPinInput('')
 
       setLoading(false)
     })()
@@ -120,7 +125,6 @@ export default function OrderTicketPage() {
         setRiderErr('PIN incorrecto para este restaurante.')
         return
       }
-      localStorage.setItem(pinStorageKey(order.restaurant_id, order.id), clean)
       setVerifiedPin(clean)
       setPinInput('')
     } catch (e: any) {
@@ -170,7 +174,6 @@ export default function OrderTicketPage() {
       const msg = e?.message || 'No se pudo actualizar el pedido.'
       setRiderErr(msg)
       if (msg.toLowerCase().includes('pin')) {
-        localStorage.removeItem(pinStorageKey(order.restaurant_id, order.id))
         setVerifiedPin(null)
       }
     } finally {
@@ -350,16 +353,15 @@ export default function OrderTicketPage() {
                 ) : (
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-xs text-stone-500">
-                      <span>PIN validado en este dispositivo</span>
+                      <span>PIN validado en esta boleta</span>
                       <button
                         type="button"
                         onClick={() => {
-                          localStorage.removeItem(pinStorageKey(order.restaurant_id, order.id))
                           setVerifiedPin(null)
                         }}
                         className="underline hover:text-stone-800"
                       >
-                        Cambiar PIN
+                        Bloquear
                       </button>
                     </div>
 

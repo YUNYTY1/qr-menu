@@ -52,6 +52,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [acceptTerms, setAcceptTerms] = useState(false)
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -228,6 +229,9 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
       if (password.length < MIN_PASSWORD_LENGTH) {
         return setError(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`)
       }
+      if (!acceptTerms) {
+        return setError('Para crear tu cuenta debes aceptar los Términos y la Política de privacidad.')
+      }
       setBusy(true)
       try {
         const next = `/empezar${plan ? `?plan=${encodeURIComponent(plan)}` : ''}`
@@ -235,7 +239,7 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
           email: cleanEmail,
           password,
           options: {
-            data: { full_name: name.trim() },
+            data: { full_name: name.trim(), terms_accepted_at: new Date().toISOString() },
             emailRedirectTo: `${window.location.origin}${next}`,
           },
         })
@@ -543,6 +547,9 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
   async function handleGoogleSignIn() {
     setError(null)
     setInfo(null)
+    if (mode === 'register' && !acceptTerms) {
+      return setError('Para crear tu cuenta debes aceptar los Términos y la Política de privacidad.')
+    }
     setGoogleBusy(true)
     try {
       const redirectTo =
@@ -1174,6 +1181,28 @@ export default function AuthView({ initialTab = 'login' }: AuthViewProps) {
                       </button>
                     </div>
                   </div>
+                )}
+
+                {mode === 'register' && (
+                  <label className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={acceptTerms}
+                      onChange={(e) => setAcceptTerms(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#f05a1a]"
+                    />
+                    <span>
+                      Acepto los{' '}
+                      <Link to="/terminos" target="_blank" className="font-semibold text-[#f05a1a] hover:underline">
+                        Términos y condiciones
+                      </Link>{' '}
+                      y la{' '}
+                      <Link to="/privacidad" target="_blank" className="font-semibold text-[#f05a1a] hover:underline">
+                        Política de privacidad
+                      </Link>
+                      .
+                    </span>
+                  </label>
                 )}
 
                 {error && (
