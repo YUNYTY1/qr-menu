@@ -8,11 +8,14 @@ import { fmtDate, money } from '@/lib/format'
 import { monthsLabel, type BillingSettings, type PaymentOrder } from '@/types/billing'
 import { Button } from '@/components/ui/Button'
 import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
-import { Field, Input, Textarea, Toggle } from '@/components/ui/Form'
+import { Field, Input, Textarea } from '@/components/ui/Form'
 import { Modal } from '@/components/ui/Modal'
 
 const isUpgrade = (o: PaymentOrder) => o.kind === 'upgrade'
 const isMenuSetup = (o: PaymentOrder) => o.kind === 'menu_setup'
+// Pago de plan que además incluye la configuración de carta (la marca la pone el servidor en la nota)
+const includesSetup = (o: PaymentOrder) =>
+  !isMenuSetup(o) && !!(o as { note?: string | null }).note?.startsWith('Incluye configuración de carta')
 
 export default function PaymentsPage() {
   const toast = useToast()
@@ -78,6 +81,7 @@ export default function PaymentsPage() {
                       </p>
                       {isUpgrade(o) && <div className="mt-1.5"><Pill tone="amber">Mejora de plan</Pill></div>}
                       {isMenuSetup(o) && <div className="mt-1.5"><Pill tone="green">Configuración de carta</Pill></div>}
+                      {includesSetup(o) && <div className="mt-1.5"><Pill tone="green">Incluye configuración de carta</Pill></div>}
                     </div>
                     <p className="text-xl font-extrabold text-slate-900 [.panel-dark_&]:text-white">{money('S/', Number(o.amount))}</p>
                   </div>
@@ -123,6 +127,7 @@ export default function PaymentsPage() {
                         {isMenuSetup(o)
                           ? ' · Configuración de carta'
                           : ` · ${o.plans?.name} · ${isUpgrade(o) ? 'Mejora de plan' : monthsLabel(o.months)}`}
+                        {includesSetup(o) && <strong className="text-emerald-700 [.panel-dark_&]:text-emerald-300"> + Configuración de carta</strong>}
                         {' · '}{o.provider === 'mercadopago' ? 'Tarjeta' : 'Manual'}
                         <span className="ml-2 text-xs text-slate-400">{fmtDate(o.created_at)}</span>
                       </span>
@@ -192,7 +197,6 @@ function SettingsForm({ initial, onSaved }: { initial: BillingSettings; onSaved:
           <Field label="Número de cuenta"><Input value={f.bank_account ?? ''} onChange={set('bank_account')} /></Field>
           <Field label="CCI (opcional)"><Input value={f.bank_cci ?? ''} onChange={set('bank_cci')} /></Field>
         </div>
-        <Toggle checked={f.mp_enabled} onChange={(v) => setF({ ...f, mp_enabled: v })} label="Habilitar pago con tarjeta (Mercado Pago) — actívalo solo cuando ya configuraste sus secretos" />
         <Button loading={busy} onClick={save}>Guardar</Button>
       </Card>
     </section>
