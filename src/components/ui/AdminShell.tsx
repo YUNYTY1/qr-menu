@@ -35,6 +35,7 @@ export default function AdminShell({
   title,
   nav,
   top,
+  headerActions,
   darkMode = false,
   onToggleDarkMode,
   onInterceptNavigation,
@@ -43,6 +44,7 @@ export default function AdminShell({
   title: string
   nav: NavItem[]
   top?: ReactNode
+  headerActions?: ReactNode
   darkMode?: boolean
   onToggleDarkMode?: () => void
   onInterceptNavigation?: (intent: NavigationIntent) => boolean
@@ -226,6 +228,7 @@ export default function AdminShell({
           </div>
 
           <div className="flex items-center gap-2">
+            {headerActions}
             {onToggleDarkMode && (
               <button
                 type="button"
@@ -249,6 +252,19 @@ export default function AdminShell({
             </span>
           </div>
         </header>
+
+        {/* Barra superior en escritorio cuando haya acciones (ej. campanita) */}
+        {headerActions && (
+          <div
+            className={`hidden items-center justify-end gap-2 border-b px-8 py-2.5 lg:flex ${
+              darkMode
+                ? 'border-slate-800/80 bg-[#0b101d]/80'
+                : 'border-slate-200/70 bg-white/80'
+            }`}
+          >
+            {headerActions}
+          </div>
+        )}
 
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8 lg:pb-8">
           {children}

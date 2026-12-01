@@ -20,6 +20,7 @@ import {
 import PlanBanner from './PlanBanner'
 import SupportButton from './SupportButton'
 import ChooseProductsGate from './ChooseProductsGate'
+import NotificationsBell from './NotificationsBell'
 
 const THEME_STORAGE_KEY = 'tucartape-panel-theme'
 
@@ -190,6 +191,14 @@ export default function PanelLayout() {
       title="Editor de carta"
       nav={nav}
       top={top}
+      headerActions={
+        allowed && rid ? (
+          <NotificationsBell
+            restaurantId={rid}
+            onNavigateRequest={(to) => handleInterceptNavigation({ type: 'route', to })}
+          />
+        ) : undefined
+      }
       darkMode={darkMode}
       onToggleDarkMode={toggleDarkMode}
       onInterceptNavigation={(intent: NavigationIntent) => handleInterceptNavigation(intent)}

@@ -5,12 +5,13 @@ import { money } from '@/lib/format'
 import { prettyTitle } from '@/lib/text'
 import { cleanPhone, googleMapsUrl, PAYMENT_LABELS, type DeliveryType, type PaymentMethod } from '@/lib/wa'
 
+type OrderStatus = 'pending' | 'confirmed' | 'delivered' | 'cancelled' | 'canceled'
+type PaymentStatus = 'pending' | 'paid'
+
 interface OrderRow {
   id: string
   order_number: number
-  /** Número de pedido del día (se reinicia cada día y por sucursal) */
   daily_number?: number | null
-  /** Nombre de la sucursal donde se hizo el pedido */
   branch?: string | null
   restaurant_id?: string
   customer_name: string
@@ -25,15 +26,42 @@ interface OrderRow {
   notes: string | null
   items: Array<{ id: string; name: string; price: number; qty: number; image_url?: string | null }>
   total: number
+  status?: OrderStatus
+  payment_status?: PaymentStatus
+  cancel_reason?: string | null
   created_at: string
   restaurant?: { name: string; currency: string | null; logo_url: string | null } | null
   restaurants?: { name: string; currency: string | null; logo_url: string | null } | null
+}
+
+const CANCEL_REASONS = [
+  'Cliente no contesta',
+  'Cancelado por el cliente',
+  'Sin stock / insumo agotado',
+  'Dirección o ubicación incorrecta',
+  'Otro motivo',
+]
+
+function pinStorageKey(restaurantId?: string, orderId?: string) {
+  return restaurantId ? `underty_rider_pin_${restaurantId}` : `underty_rider_pin_order_${orderId ?? ''}`
 }
 
 export default function OrderTicketPage() {
   const { id } = useParams<{ id: string }>()
   const [order, setOrder] = useState<OrderRow | null>(null)
   const [loading, setLoading] = useState(true)
+
+  const [riderOpen, setRiderOpen] = useState(false)
+  const [pinInput, setPinInput] = useState('')
+  const [verifiedPin, setVerifiedPin] = useState<string | null>(null)
+  const [verifyingPin, setVerifyingPin] = useState(false)
+  const [actionBusy, setActionBusy] = useState(false)
+  const [riderMsg, setRiderMsg] = useState<string | null>(null)
+  const [riderErr, setRiderErr] = useState<string | null>(null)
+
+  const [showCancelBox, setShowCancelBox] = useState(false)
+  const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0])
+  const [customReason, setCustomReason] = useState('')
 
   useEffect(() => {
     if (!id) {
@@ -45,9 +73,7 @@ export default function OrderTicketPage() {
 
     ;(async () => {
       setLoading(true)
-
       const { data, error } = await supabase.rpc('get_order_ticket', { p_id: id })
-
       if (cancelled) return
 
       if (error || !data) {
@@ -62,6 +88,10 @@ export default function OrderTicketPage() {
         ...row,
         restaurant: row.restaurant ?? row.restaurants ?? null,
       })
+
+      const saved = localStorage.getItem(pinStorageKey(row.restaurant_id, row.id))
+      if (saved) setVerifiedPin(saved)
+
       setLoading(false)
     })()
 
@@ -69,6 +99,84 @@ export default function OrderTicketPage() {
       cancelled = true
     }
   }, [id])
+
+  async function handleVerifyPin() {
+    if (!order) return
+    setRiderErr(null)
+    setRiderMsg(null)
+    const clean = pinInput.trim()
+    if (!/^[0-9]{4,8}$/.test(clean)) {
+      setRiderErr('Ingresa un PIN numérico válido.')
+      return
+    }
+    setVerifyingPin(true)
+    try {
+      const { data, error } = await supabase.rpc('verify_order_delivery_pin', {
+        p_order_id: order.id,
+        p_pin: clean,
+      })
+      if (error) throw error
+      if (!data) {
+        setRiderErr('PIN incorrecto para este restaurante.')
+        return
+      }
+      localStorage.setItem(pinStorageKey(order.restaurant_id, order.id), clean)
+      setVerifiedPin(clean)
+      setPinInput('')
+    } catch (e: any) {
+      setRiderErr(e?.message || 'No se pudo validar el PIN.')
+    } finally {
+      setVerifyingPin(false)
+    }
+  }
+
+  async function runLifecycleAction(
+    action: 'confirm_payment' | 'mark_delivered' | 'confirm_and_deliver' | 'cancel_order',
+    cancelReason?: string
+  ) {
+    if (!order || !verifiedPin) return
+    setRiderErr(null)
+    setRiderMsg(null)
+    setActionBusy(true)
+    try {
+      const { data, error } = await supabase.rpc('update_order_lifecycle', {
+        p_order_id: order.id,
+        p_action: action,
+        p_pin: verifiedPin,
+        p_cancel_reason: cancelReason ?? null,
+      })
+      if (error) throw error
+
+      const updated = data as {
+        status?: OrderStatus
+        payment_status?: PaymentStatus
+        cancel_reason?: string | null
+      }
+
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: updated.status ?? prev.status,
+              payment_status: updated.payment_status ?? prev.payment_status,
+              cancel_reason: updated.cancel_reason ?? prev.cancel_reason,
+            }
+          : prev
+      )
+      setShowCancelBox(false)
+      setCustomReason('')
+      setRiderMsg('Estado actualizado correctamente.')
+    } catch (e: any) {
+      const msg = e?.message || 'No se pudo actualizar el pedido.'
+      setRiderErr(msg)
+      if (msg.toLowerCase().includes('pin')) {
+        localStorage.removeItem(pinStorageKey(order.restaurant_id, order.id))
+        setVerifiedPin(null)
+      }
+    } finally {
+      setActionBusy(false)
+    }
+  }
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center bg-[#f3e8dc] text-sm text-stone-600">Cargando comanda...</div>
@@ -91,6 +199,18 @@ export default function OrderTicketPage() {
     minute: '2-digit',
   })
 
+  const statusText =
+    order.status === 'delivered'
+      ? 'Entregado'
+      : order.status === 'cancelled' || order.status === 'canceled'
+      ? 'Cancelado'
+      : order.status === 'confirmed'
+      ? 'Confirmado'
+      : 'Pendiente'
+
+  const payText = order.payment_status === 'paid' ? 'Pago confirmado' : 'Pago por confirmar'
+  const isClosed = order.status === 'delivered' || order.status === 'cancelled' || order.status === 'canceled'
+
   return (
     <div className="min-h-screen bg-[#f3e8dc] px-4 py-8 text-stone-900">
       <div className="mx-auto max-w-md overflow-hidden rounded-3xl bg-white shadow-xl">
@@ -102,16 +222,23 @@ export default function OrderTicketPage() {
             <span className="text-xs text-stone-300">{dateStr}</span>
           </div>
           <h1 className="mt-2 text-xl font-bold">{restInfo?.name || 'Comanda digital'}</h1>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="rounded-full bg-white/15 px-2.5 py-1 text-white">Estado: {statusText}</span>
+            <span className="rounded-full bg-white/15 px-2.5 py-1 text-white">{payText}</span>
+          </div>
+          {(order.status === 'cancelled' || order.status === 'canceled') && order.cancel_reason && (
+            <p className="mt-2 rounded-xl bg-red-500/20 px-3 py-2 text-xs text-red-100">
+              Motivo: {order.cancel_reason}
+            </p>
+          )}
         </div>
 
         <div className="space-y-4 p-6">
-          <div className="rounded-2xl bg-stone-50 p-4 text-sm space-y-1.5">
+          <div className="space-y-1.5 rounded-2xl bg-stone-50 p-4 text-sm">
             {order.branch && <p><span className="font-semibold">Sucursal:</span> {order.branch}</p>}
             <p><span className="font-semibold">Modalidad:</span> {order.delivery_type === 'delivery' ? 'Delivery' : 'Recojo en tienda'}</p>
             <p><span className="font-semibold">Cliente:</span> {order.customer_name}</p>
-            {rawPhone && (
-              <p><span className="font-semibold">Teléfono:</span> {rawPhone}</p>
-            )}
+            {rawPhone && <p><span className="font-semibold">Teléfono:</span> {rawPhone}</p>}
             {order.delivery_type === 'delivery' && order.address && (
               <p>
                 <span className="font-semibold">Dirección:</span> {order.address}
@@ -164,7 +291,7 @@ export default function OrderTicketPage() {
             {order.items.map((item, i) => (
               <div key={`${item.id}-${i}`} className="flex items-center gap-3 border-b border-stone-100 pb-3 last:border-none">
                 {item.image_url && (
-                  <img src={item.image_url} alt={item.name} className="h-12 w-12 rounded-xl object-cover bg-stone-100" />
+                  <img src={item.image_url} alt={item.name} className="h-12 w-12 rounded-xl bg-stone-100 object-cover" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{item.qty}x {prettyTitle(item.name)}</p>
@@ -178,6 +305,146 @@ export default function OrderTicketPage() {
           <div className="flex items-center justify-between border-t border-stone-200 pt-4">
             <span className="text-sm font-medium text-stone-500">Total estimado</span>
             <span className="text-2xl font-extrabold">{money(cur, order.total)}</span>
+          </div>
+
+          <div className="border-t border-stone-100 pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setRiderOpen((v) => !v)
+                setRiderErr(null)
+                setRiderMsg(null)
+              }}
+              className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-xs font-semibold text-stone-600 transition hover:bg-stone-100"
+            >
+              {riderOpen ? 'Ocultar control de reparto' : 'Control de entrega / Motorizado'}
+            </button>
+
+            {riderOpen && (
+              <div className="mt-3 space-y-3 rounded-2xl border border-stone-200 bg-stone-50/80 p-3.5 text-sm">
+                {!verifiedPin ? (
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-stone-600">
+                      Ingresa el PIN de reparto del local para habilitar las acciones de entrega y cobro.
+                    </p>
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={8}
+                        value={pinInput}
+                        onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+                        placeholder="PIN del local"
+                        className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+                      />
+                      <button
+                        type="button"
+                        disabled={verifyingPin}
+                        onClick={handleVerifyPin}
+                        className="shrink-0 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+                      >
+                        {verifyingPin ? 'Validando...' : 'Validar'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs text-stone-500">
+                      <span>PIN validado en este dispositivo</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          localStorage.removeItem(pinStorageKey(order.restaurant_id, order.id))
+                          setVerifiedPin(null)
+                        }}
+                        className="underline hover:text-stone-800"
+                      >
+                        Cambiar PIN
+                      </button>
+                    </div>
+
+                    {!isClosed && (
+                      <div className="grid gap-2">
+                        {order.payment_status !== 'paid' && (
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={() => runLifecycleAction('confirm_payment')}
+                            className="w-full rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            Confirmar pago ({PAYMENT_LABELS[order.payment_method]})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() =>
+                            runLifecycleAction(
+                              order.payment_status !== 'paid' ? 'confirm_and_deliver' : 'mark_delivered'
+                            )
+                          }
+                          className="w-full rounded-xl bg-orange-500 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50"
+                        >
+                          {order.payment_status !== 'paid' ? 'Cobrado y entregado' : 'Marcar entregado'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => setShowCancelBox((v) => !v)}
+                          className="w-full rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Reportar incidencia / Cancelar
+                        </button>
+                      </div>
+                    )}
+
+                    {showCancelBox && !isClosed && (
+                      <div className="space-y-2 rounded-xl border border-red-200 bg-white p-3">
+                        <label className="block text-xs font-semibold text-stone-700">Motivo</label>
+                        <select
+                          value={selectedReason}
+                          onChange={(e) => setSelectedReason(e.target.value)}
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs"
+                        >
+                          {CANCEL_REASONS.map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                        {selectedReason === 'Otro motivo' && (
+                          <input
+                            type="text"
+                            maxLength={200}
+                            value={customReason}
+                            onChange={(e) => setCustomReason(e.target.value)}
+                            placeholder="Escribe el motivo corto..."
+                            className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => {
+                            const finalReason =
+                              selectedReason === 'Otro motivo' ? customReason.trim() : selectedReason
+                            if (!finalReason) {
+                              setRiderErr('Escribe el motivo de cancelación.')
+                              return
+                            }
+                            runLifecycleAction('cancel_order', finalReason)
+                          }}
+                          className="w-full rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                        >
+                          Confirmar cancelación
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {riderMsg && <p className="rounded-lg bg-emerald-50 p-2 text-xs font-medium text-emerald-800">{riderMsg}</p>}
+                {riderErr && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs font-medium text-red-700">{riderErr}</p>}
+              </div>
+            )}
           </div>
         </div>
       </div>
