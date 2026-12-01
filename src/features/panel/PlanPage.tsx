@@ -225,17 +225,13 @@ export default function PlanPage() {
     setBusy('manual')
     try {
       const path = await uploadProof(restaurant.id, file)
-      const finalNote = [
-        setupMenu ? `Incluye configuración de carta (+${money('S/', setupPrice)})` : null,
-        note.trim() || null,
-      ].filter(Boolean).join(' · ') || null
-
       await unwrap(supabase.rpc('create_manual_payment_order', {
         p_restaurant: restaurant.id,
         p_plan: chosen.id,
         p_months: months,
         p_proof_path: path,
-        p_note: finalNote,
+        p_note: note.trim() || null,
+        p_menu_setup: setupMenu,
       }))
       toast('Comprobante enviado. Te activaremos el plan apenas lo confirmemos.')
       setFile(null); setNote(''); setSetupMenu(false); setShowManual(false)
