@@ -16,9 +16,10 @@ interface Form { id?: string; name: string; image_url: string | null; is_visible
 export default function CategoriesPage() {
   const { restaurant, canWrite } = useRestaurant()
   const toast = useToast()
-  const { data, loading, error, reload } = useData(
+  const { data, loading, error, reload, setData } = useData(
     () => unwrap<Category[]>(supabase.from('categories').select('*').eq('restaurant_id', restaurant.id).order('sort_order').order('created_at')),
-    [restaurant.id])
+    [restaurant.id]
+  )
   const [form, setForm] = useState<Form | null>(null)
   const [del, setDel] = useState<Category | null>(null)
   const [busy, setBusy] = useState(false)
@@ -44,15 +45,34 @@ export default function CategoriesPage() {
     const j = i + dir
     if (j < 0 || j >= list.length) return
     ;[list[i], list[j]] = [list[j], list[i]]
+    const reordered = list.map((c, idx) => ({ ...c, sort_order: idx }))
+    const snapshot = data
+    setData(reordered)
     try {
-      await Promise.all(list.map((c, idx) => (c.sort_order === idx ? null : unwrap(supabase.from('categories').update({ sort_order: idx }).eq('id', c.id)))))
-      reload()
-    } catch (e) { toast(errMsg(e), 'error') }
+      await Promise.all(
+        reordered.map((c, idx) =>
+          snapshot?.[idx]?.id === c.id && snapshot?.[idx]?.sort_order === idx
+            ? null
+            : unwrap(supabase.from('categories').update({ sort_order: idx }).eq('id', c.id))
+        )
+      )
+    } catch (e) {
+      setData(snapshot)
+      toast(errMsg(e), 'error')
+    }
   }
 
   async function toggleVisible(c: Category) {
-    try { await unwrap(supabase.from('categories').update({ is_visible: !c.is_visible }).eq('id', c.id)); reload() }
-    catch (e) { toast(errMsg(e), 'error') }
+    const snapshot = data
+    setData((prev) =>
+      prev ? prev.map((item) => (item.id === c.id ? { ...item, is_visible: !item.is_visible } : item)) : prev
+    )
+    try {
+      await unwrap(supabase.from('categories').update({ is_visible: !c.is_visible }).eq('id', c.id))
+    } catch (e) {
+      setData(snapshot)
+      toast(errMsg(e), 'error')
+    }
   }
 
   return (
@@ -94,7 +114,19 @@ export default function CategoriesPage() {
       </Modal>
       <ConfirmDialog open={!!del} title="Eliminar categoría" message={`¿Eliminar “${del?.name}”? Si tiene productos, primero muévelos o elimínalos.`}
         onCancel={() => setDel(null)}
-        onConfirm={async () => { try { await unwrap(supabase.from('categories').delete().eq('id', del!.id)); toast('Categoría eliminada'); reload() } catch (e) { toast(errMsg(e), 'error') } setDel(null) }} />
+        onConfirm={async () => {
+          const target = del!
+          const snapshot = data
+          setDel(null)
+          setData((prev) => (prev ? prev.filter((item) => item.id !== target.id) : prev))
+          try {
+            await unwrap(supabase.from('categories').delete().eq('id', target.id))
+            toast('Categoría eliminada')
+          } catch (e) {
+            setData(snapshot)
+            toast(errMsg(e), 'error')
+          }
+        }} />
     </div>
   )
 }

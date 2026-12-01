@@ -70,7 +70,7 @@ function SheetAction({ icon, label, onClick, disabled, danger }: {
 export default function ProductsPage() {
   const { restaurant, canWrite, limits } = useRestaurant()
   const toast = useToast()
-  const { data, loading, error, reload } = useData(async () => {
+  const { data, loading, error, reload, setData } = useData(async () => {
     const [categories, products, branches] = await Promise.all([
       unwrap<Category[]>(supabase.from('categories').select('*').eq('restaurant_id', restaurant.id).order('sort_order')),
       unwrap<Product[]>(supabase.from('products').select('*').eq('restaurant_id', restaurant.id).order('sort_order').order('created_at')),
@@ -90,8 +90,12 @@ export default function ProductsPage() {
   const [animId, setAnimId] = useState<string | null>(null)
 
   const catName = useMemo(() => new Map((data?.categories ?? []).map((c) => [c.id, c.name])), [data])
-  const filtered = (data?.products ?? []).filter(
-    (p) => (!cat || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))
+  const filtered = useMemo(
+    () =>
+      (data?.products ?? []).filter(
+        (p) => (!cat || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))
+      ),
+    [data?.products, cat, q]
   )
   const total = data?.products.length ?? 0
   const published = data?.products.filter((p) => p.is_published).length ?? 0
@@ -194,11 +198,17 @@ export default function ProductsPage() {
 
   async function patch(p: Product, change: Partial<Product>, msg: string) {
     triggerPulse(p.id)
+    const snapshot = data
+    setData((prev) =>
+      prev
+        ? { ...prev, products: prev.products.map((item) => (item.id === p.id ? { ...item, ...change } : item)) }
+        : prev
+    )
     try {
       await unwrap(supabase.from('products').update(change).eq('id', p.id))
       toast(msg)
-      reload()
     } catch (e) {
+      setData(snapshot)
       toast(errMsg(e), 'error')
     }
   }
@@ -294,7 +304,6 @@ export default function ProductsPage() {
 
       {data && data.categories.length > 0 && (
         <>
-          {/* Búsqueda y filtros */}
           <div className="anim-fade-in mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">
             <div className="grid gap-2.5 sm:grid-cols-[1fr_220px]">
               <Input
@@ -418,7 +427,6 @@ export default function ProductsPage() {
                       </div>
                     )}
 
-                    {/* Celular */}
                     <div className="mt-auto flex items-center justify-between gap-2 pt-2 sm:hidden">
                       <button
                         type="button"
@@ -443,7 +451,6 @@ export default function ProductsPage() {
                       </div>
                     </div>
 
-                    {/* Tableta y escritorio */}
                     <div className="mt-auto hidden flex-wrap items-center gap-1 pt-2.5 sm:flex">
                       <Button
                         size="sm"
@@ -494,7 +501,6 @@ export default function ProductsPage() {
         </>
       )}
 
-      {/* Hoja de acciones (celular) */}
       <Modal open={!!menuFor} onClose={() => setMenuFor(null)} title={menuFor?.name ?? ''}>
         {menuFor && (
           <div className="-mx-2 grid gap-1">
@@ -662,14 +668,19 @@ export default function ProductsPage() {
         message={`¿Eliminar “${del?.name}”? Esta acción no se puede deshacer.`}
         onCancel={() => setDel(null)}
         onConfirm={async () => {
+          const target = del!
+          const snapshot = data
+          setDel(null)
+          setData((prev) =>
+            prev ? { ...prev, products: prev.products.filter((item) => item.id !== target.id) } : prev
+          )
           try {
-            await unwrap(supabase.from('products').delete().eq('id', del!.id))
+            await unwrap(supabase.from('products').delete().eq('id', target.id))
             toast('Producto eliminado')
-            reload()
           } catch (e) {
+            setData(snapshot)
             toast(errMsg(e), 'error')
           }
-          setDel(null)
         }}
       />
     </div>
