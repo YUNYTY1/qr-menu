@@ -27,7 +27,7 @@ export function Footer() {
               />
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-gray-300">
-              Carta digital con código QR y pedidos por WhatsApp de una manera simple y sin complicaciones.
+              Carta digital QR personalizable con pedidos ilimitados por WhatsApp. Simple y sin complicaciones
             </p>
             <p className="mt-3 text-sm text-gray-400">Un producto de UNDERTY</p>
           </div>

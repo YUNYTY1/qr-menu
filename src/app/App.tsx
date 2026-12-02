@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams, Link } from 'react-router-dom'
 import { getTenantSlug } from '@/lib/tenant'
+import SeoByRoute from '@/lib/SeoByRoute'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { HomeRedirect, RequireAuth, RequireSuperadmin } from '@/features/auth/Guards'
 import LoginPage from '@/features/auth/LoginPage'
@@ -50,6 +51,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <SeoByRoute />
       <AuthProvider>
         <ToastProvider>
           <Routes>

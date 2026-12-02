@@ -18,7 +18,7 @@ import {
 } from '@/types/billing'
 import { Button } from '@/components/ui/Button'
 import { Badge, Card, ErrorBox, PageHeader, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
-import { Field, Textarea } from '@/components/ui/Form'
+import PaymentCheckout, { type PayLine } from './PaymentCheckout'
 import { useRestaurant } from './RestaurantContext'
 
 const daysUntil = (iso: string) =>
@@ -106,17 +106,14 @@ export default function PlanPage() {
   const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<'mp' | 'manual' | 'upgrade' | 'setup' | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null!)
 
   const [showUpgrade, setShowUpgrade] = useState(false)
   const [upFile, setUpFile] = useState<File | null>(null)
   const [upNote, setUpNote] = useState('')
-  const upFileRef = useRef<HTMLInputElement>(null!)
 
   const [showSetup, setShowSetup] = useState(false)
   const [setupFile, setSetupFile] = useState<File | null>(null)
   const [setupNote, setSetupNote] = useState('')
-  const setupFileRef = useRef<HTMLInputElement>(null!)
 
   useEffect(() => { if (data?.sub && !planId) setPlanId(data.sub.plan_id) }, [data, planId])
 
@@ -211,7 +208,6 @@ export default function PlanPage() {
       })
       toast('Comprobante enviado. Activaremos tu mejora apenas lo confirmemos.')
       setUpFile(null); setUpNote(''); setShowUpgrade(false)
-      if (upFileRef.current) upFileRef.current.value = ''
       reload()
     } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
   }
@@ -232,7 +228,6 @@ export default function PlanPage() {
       })
       toast('Comprobante enviado. Te contactaremos para configurar tu carta apenas confirmemos el pago.')
       setSetupFile(null); setSetupNote(''); setShowSetup(false)
-      if (setupFileRef.current) setupFileRef.current.value = ''
       reload()
     } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
   }
@@ -257,7 +252,6 @@ export default function PlanPage() {
       })
       toast('Comprobante enviado. Te activaremos el plan apenas lo confirmemos.')
       setFile(null); setNote(''); setSetupMenu(false); setShowManual(false)
-      if (fileRef.current) fileRef.current.value = ''
       reload()
     } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(null) }
   }
@@ -265,63 +259,33 @@ export default function PlanPage() {
   const orderTone = { pending: 'amber', paid: 'green', rejected: 'red', cancelled: 'slate' } as const
   const orderLabel = { pending: 'En revisión', paid: 'Pagado', rejected: 'Rechazado', cancelled: 'Cancelado' } as const
 
-  const renderPaymentDetails = (
-    amount: number,
-    hint: string,
-    inputRef: React.RefObject<HTMLInputElement>,
-    onFile: (f: File | null) => void,
-    noteVal: string,
-    onNote: (v: string) => void,
-    placeholder: string,
-    isLoading: boolean,
-    onSubmit: () => void,
-  ) => (
-    <div className="mt-4 space-y-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 [.panel-dark_&]:border-slate-800">
-        <p className="text-sm font-medium text-slate-700 [.panel-dark_&]:text-slate-300">Transfiere o yapea el monto exacto:</p>
-        <span className="rounded-lg bg-brand-600 px-2.5 py-1 text-sm font-extrabold text-white">
-          {money('S/', amount)}
-        </span>
-      </div>
-
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {settings.yape_number && (
-          <div className="rounded-xl border border-slate-200 bg-white p-3 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#111827]">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700 [.panel-dark_&]:text-orange-400">Yape / Plin</p>
-            <p className="mt-0.5 text-base font-bold text-slate-900 [.panel-dark_&]:text-white">{settings.yape_number}</p>
-            {settings.yape_name && <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{settings.yape_name}</p>}
-          </div>
-        )}
-        {settings.bank_account && (
-          <div className="rounded-xl border border-slate-200 bg-white p-3 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#111827]">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 [.panel-dark_&]:text-slate-400">{settings.bank_name || 'Transferencia bancaria'}</p>
-            <p className="mt-0.5 text-sm font-bold text-slate-900 [.panel-dark_&]:text-white">{settings.bank_account}</p>
-            {settings.bank_cci && <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">CCI: {settings.bank_cci}</p>}
-          </div>
-        )}
-      </div>
-
-      <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{hint}</p>
-
-      <div className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-3.5 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-[#111827]">
-        <label className="block text-xs font-semibold text-slate-700 [.panel-dark_&]:text-slate-300">Captura del comprobante *</label>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand-600 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-700 [.panel-dark_&]:text-slate-300"
-        />
-      </div>
-
-      <Field label="Nota adicional (opcional)">
-        <Textarea value={noteVal} maxLength={300} rows={2} onChange={(e) => onNote(e.target.value)} placeholder={placeholder} />
-      </Field>
-
-      <div className="flex justify-end">
-        <Button loading={isLoading} onClick={onSubmit}>Enviar comprobante</Button>
-      </div>
-    </div>
+  const renderPaymentDetails = (p: {
+    amount: number
+    lines: PayLine[]
+    concept: string
+    hint: string
+    file: File | null
+    onFile: (f: File | null) => void
+    note: string
+    onNote: (v: string) => void
+    placeholder: string
+    loading: boolean
+    onSubmit: () => void
+  }) => (
+    <PaymentCheckout
+      settings={settings}
+      amount={p.amount}
+      lines={p.lines}
+      concept={p.concept}
+      hint={p.hint}
+      file={p.file}
+      onFile={p.onFile}
+      note={p.note}
+      onNote={p.onNote}
+      notePlaceholder={p.placeholder}
+      loading={p.loading}
+      onSubmit={p.onSubmit}
+    />
   )
 
   return (
@@ -420,17 +384,19 @@ export default function PlanPage() {
               </div>
 
               {showUpgrade && hasManual && !pendingPlan &&
-                renderPaymentDetails(
-                  upgradeCost,
-                  'Sube la captura del pago. Confirmamos y activamos tu mejora normalmente en pocas horas.',
-                  upFileRef,
-                  setUpFile,
-                  upNote,
-                  setUpNote,
-                  'Ej.: pagué desde el Yape de Juan',
-                  busy === 'upgrade',
-                  sendUpgradeProof,
-                )}
+                renderPaymentDetails({
+                  amount: upgradeCost,
+                  lines: [{ label: `Mejora a ${upgradeTarget.name} (diferencia de precio)`, amount: upgradeCost }],
+                  concept: `TuCartaPe · ${restaurant.name} · Mejora a ${upgradeTarget.name}`,
+                  hint: 'Confirmamos y activamos tu mejora normalmente en pocas horas.',
+                  file: upFile,
+                  onFile: setUpFile,
+                  note: upNote,
+                  onNote: setUpNote,
+                  placeholder: 'Ej.: pagué desde el Yape de Juan',
+                  loading: busy === 'upgrade',
+                  onSubmit: sendUpgradeProof,
+                })}
             </Card>
           )}
 
@@ -485,17 +451,19 @@ export default function PlanPage() {
               </div>
 
               {showSetup && hasManual && !pendingSetup &&
-                renderPaymentDetails(
-                  setupPrice,
-                  'Sube la captura del pago. Apenas lo confirmemos, te escribiremos para recibir tu carta y configurarla.',
-                  setupFileRef,
-                  setSetupFile,
-                  setupNote,
-                  setSetupNote,
-                  'Ej.: tengo mi carta en PDF o fotos por WhatsApp',
-                  busy === 'setup',
-                  sendSetupProof,
-                )}
+                renderPaymentDetails({
+                  amount: setupPrice,
+                  lines: [{ label: 'Configuración de carta', amount: setupPrice }],
+                  concept: `TuCartaPe · ${restaurant.name} · Configuración de carta`,
+                  hint: 'Apenas lo confirmemos, te escribiremos para recibir tu carta y configurarla.',
+                  file: setupFile,
+                  onFile: setSetupFile,
+                  note: setupNote,
+                  onNote: setSetupNote,
+                  placeholder: 'Ej.: tengo mi carta en PDF o fotos por WhatsApp',
+                  loading: busy === 'setup',
+                  onSubmit: sendSetupProof,
+                })}
             </Card>
           )}
         </div>
@@ -662,17 +630,22 @@ export default function PlanPage() {
           )}
 
           {showManual && hasManual && canPayPlan &&
-            renderPaymentDetails(
-              total,
-              'Sube la captura del pago. Confirmamos y activamos tu plan normalmente en pocas horas.',
-              fileRef,
-              setFile,
+            renderPaymentDetails({
+              amount: total,
+              lines: [
+                { label: `Plan ${chosen?.name ?? ''} · ${monthsLabel(months)}`, amount: baseTotal },
+                ...(setupMenu ? [{ label: 'Configuración de carta', amount: setupFee }] : []),
+              ],
+              concept: `TuCartaPe · ${restaurant.name} · Plan ${chosen?.name ?? ''}`,
+              hint: 'Confirmamos y activamos tu plan normalmente en pocas horas.',
+              file,
+              onFile: setFile,
               note,
-              setNote,
-              'Ej.: pagué desde el Yape de Juan',
-              busy === 'manual',
-              sendProof,
-            )}
+              onNote: setNote,
+              placeholder: 'Ej.: pagué desde el Yape de Juan',
+              loading: busy === 'manual',
+              onSubmit: sendProof,
+            })}
         </div>
       </Card>
 

@@ -265,4 +265,4 @@ begin
 end $$;
 
 revoke all on function public.get_orders_stats(uuid, int) from public, anon;
-grant execute on function public.get_orders_stats(uuid, int) to authenticated;
+grant execute on function public.get_orders_stats(uuid, int) to authenticated;  
