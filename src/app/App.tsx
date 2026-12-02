@@ -27,6 +27,7 @@ import PaymentsPage from '@/features/superadmin/PaymentsPage'
 import PlanPage from '@/features/panel/PlanPage'
 import PrivacyPage from '@/features/public/PrivacyPage'
 import TermsPage from '@/features/public/TermsPage'
+import ComplaintsPage from '@/features/public/ComplaintsPage'
 
 function PublicMenuRoute() {
   const { slug } = useParams()
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/pedido/:id" element={<OrderTicketPage />} />
             <Route path="/privacidad" element={<PrivacyPage />} />
             <Route path="/terminos" element={<TermsPage />} />
+            <Route path="/libro-de-reclamaciones" element={<ComplaintsPage />} />
 
             <Route path="/superadmin" element={<RequireSuperadmin><SuperLayout /></RequireSuperadmin>}>
               <Route path="payments" element={<PaymentsPage />} />
