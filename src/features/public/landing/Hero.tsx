@@ -1,10 +1,62 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { I, Reveal, QrArt } from './shared'
-import celularImg from './celular.png'
+
+type CarouselSlide =
+  | {
+      id: string
+      label: string
+      type: 'image'
+      src: string
+      alt: string
+    }
+  | {
+      id: string
+      label: string
+      type: 'video'
+      src: string
+      poster?: string
+      alt: string
+    }
+
+// Reemplaza estas rutas con los nombres exactos de tus archivos guardados en el proyecto
+// Ejemplo si están en public/landing/: '/landing/mi-imagen.png' o '/landing/mi-demo.mp4'
+const CAROUSEL_SLIDES: CarouselSlide[] = [
+  {
+    id: 'slide-1',
+    label: 'Vista 1',
+    type: 'image',
+    src: '/landing/carta-6.png',
+    alt: 'Vista previa de carta digital 1',
+  },
+  {
+    id: 'slide-2',
+    label: 'Vista 2',
+    type: 'image',
+    src: '/landing/carta-8.png',
+    alt: 'Vista previa de carta digital 2',
+  },
+  {
+    id: 'slide-3',
+    label: 'Video Demo',
+    type: 'video',
+    src: '/landing/demo-video.mp4',
+    poster: '/landing/carta-4.png', // Imagen previa opcional mientras carga el video
+    alt: 'Video demostrativo del menú digital',
+  },
+]
 
 export function Hero({ trial }: { trial: number }) {
-  const [phoneOk, setPhoneOk] = useState(true)
+  const [activeSlide, setActiveSlide] = useState(0)
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    if (paused || CAROUSEL_SLIDES.length <= 1) return
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % CAROUSEL_SLIDES.length)
+    }, 4500)
+    return () => clearInterval(timer)
+  }, [paused])
 
   return (
     <section id="top" className="overflow-x-clip bg-gradient-to-b from-cream to-orange-50/60">
@@ -56,21 +108,73 @@ export function Hero({ trial }: { trial: number }) {
           </Reveal>
         </div>
 
-        {/* Contenedor con margen horizontal en pantallas medianas/grandes para que los flotantes respiren afuera */}
+        {/* Contenedor con margen horizontal para que los flotantes respiren afuera */}
         <Reveal delay={250} className="relative mx-auto sm:px-10">
-          <div className="relative h-[560px] w-[272px] sm:h-[610px] sm:w-[300px]">
-            {phoneOk ? (
-              <img
-                src={celularImg}
-                alt="Demo de carta digital"
-                onError={() => setPhoneOk(false)}
-                className="h-full w-full object-contain drop-shadow-2xl"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center rounded-[2.4rem] border-2 border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
-                No se pudo cargar la imagen del celular
+          <div
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            className="relative h-[560px] w-[272px] sm:h-[610px] sm:w-[300px]"
+          >
+            {/* MARCO FIJO DEL CELULAR (NO SE MUEVE) */}
+            <div className="relative h-full w-full rounded-[2.8rem] border-[9px] border-gray-900 bg-gray-950 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.45)] ring-1 ring-white/15">
+              {/* Botones físicos laterales decorativos */}
+              <span className="absolute -left-[12px] top-24 h-8 w-[3px] rounded-l bg-gray-800" />
+              <span className="absolute -left-[12px] top-36 h-12 w-[3px] rounded-l bg-gray-800" />
+              <span className="absolute -right-[12px] top-28 h-14 w-[3px] rounded-r bg-gray-800" />
+
+              {/* Isla / altavoz superior fijo */}
+              <div className="pointer-events-none absolute left-1/2 top-2.5 z-30 flex h-5 w-24 -translate-x-1/2 items-center justify-end rounded-full bg-black px-2">
+                <span className="h-2 w-2 rounded-full bg-gray-800 ring-1 ring-gray-700" />
               </div>
-            )}
+
+              {/* PANTALLA INTERNA DEL CARRUSEL (IMÁGENES Y VIDEOS) */}
+              <div className="relative h-full w-full overflow-hidden rounded-[2.2rem] bg-black">
+                <div
+                  className="flex h-full w-full transition-transform duration-700 ease-out"
+                  style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+                >
+                  {CAROUSEL_SLIDES.map((slide) => (
+                    <div key={slide.id} className="relative h-full w-full shrink-0 select-none">
+                      {slide.type === 'video' ? (
+                        <video
+                          src={slide.src}
+                          poster={slide.poster}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={slide.src}
+                          alt={slide.alt}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Barra home inferior estilo iOS */}
+                <div className="pointer-events-none absolute bottom-1.5 left-1/2 z-20 h-1 w-24 -translate-x-1/2 rounded-full bg-white/60" />
+              </div>
+            </div>
+
+            {/* Indicadores del carrusel debajo del celular */}
+            <div className="mt-4 flex items-center justify-center gap-2">
+              {CAROUSEL_SLIDES.map((slide, idx) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => setActiveSlide(idx)}
+                  aria-label={`Ver ${slide.label}`}
+                  className={`h-2 rounded-full transition-all ${
+                    activeSlide === idx ? 'w-6 bg-accent' : 'w-2 bg-gray-300 hover:bg-gray-400'
+                  }`}
+                />
+              ))}
+            </div>
 
             {/* QR flotante hacia la izquierda */}
             <div className="pointer-events-none absolute -left-3 top-8 z-20 animate-float rounded-2xl bg-white p-3 text-center shadow-xl sm:-left-20 sm:top-10">
@@ -79,7 +183,7 @@ export function Hero({ trial }: { trial: number }) {
             </div>
 
             {/* Notificación movida hacia afuera (abajo/derecha sin invadir la pantalla) */}
-            <div className="pointer-events-none absolute -bottom-4 -right-2 z-20 flex animate-toast items-center gap-3 rounded-2xl bg-gray-900 p-3.5 pr-5 text-white shadow-2xl sm:-right-24 sm:bottom-12">
+            <div className="pointer-events-none absolute -bottom-2 -right-2 z-20 flex animate-toast items-center gap-3 rounded-2xl bg-gray-900 p-3.5 pr-5 text-white shadow-2xl sm:-right-24 sm:bottom-12">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent">
                 <I n="bell" />
               </span>
