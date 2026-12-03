@@ -69,17 +69,19 @@ function WhatsAppChat({ shown }: { shown: boolean }) {
 /** Cartel A4 con QR (dos hojas superpuestas) */
 function PosterMock() {
   return (
-    <div className="relative mx-auto mt-auto h-[210px] w-full max-w-[300px] pt-2">
-      <div className="absolute left-6 top-4 h-[190px] w-[150px] -rotate-6 rounded-lg bg-orange-100 shadow-md" aria-hidden="true" />
-      <div className="absolute left-1/2 top-0 w-[158px] -translate-x-1/2 rotate-3 rounded-lg bg-white p-3 text-center shadow-xl ring-1 ring-black/5 transition-transform duration-500 group-hover:rotate-0">
-        <p className="text-[9px] font-extrabold uppercase tracking-widest text-accent">Nuestra carta</p>
-        <p className="mt-0.5 font-display text-sm font-bold leading-tight text-gray-900">Escanea y pide desde tu celular</p>
-        <QrArt className="mx-auto mt-2 h-24 w-24 text-gray-900" />
-        <p className="mt-1.5 text-[8px] font-semibold text-gray-500">Pedidos por WhatsApp</p>
+    <div className="mt-auto pt-5">
+      <div className="relative mx-auto h-[205px] w-full max-w-[300px]">
+        <div className="absolute left-[14%] top-4 h-[185px] w-[150px] -rotate-6 rounded-lg bg-orange-100 shadow-md" aria-hidden="true" />
+        <div className="absolute left-1/2 top-0 w-[158px] -translate-x-1/2 rotate-3 rounded-lg bg-white p-3 text-center shadow-xl ring-1 ring-black/5 transition-transform duration-500 group-hover:rotate-0">
+          <p className="text-[9px] font-extrabold uppercase tracking-widest text-accent">Nuestra carta</p>
+          <p className="mt-0.5 font-display text-sm font-bold leading-tight text-gray-900">Escanea y pide desde tu celular</p>
+          <QrArt className="mx-auto mt-2 h-24 w-24 text-gray-900" />
+          <p className="mt-1.5 text-[8px] font-semibold text-gray-500">Pedidos por WhatsApp</p>
+        </div>
       </div>
-      <div className="absolute -right-1 bottom-2 flex flex-col gap-1.5 text-[10px] font-bold">
-        <span className="rounded-full bg-gray-900 px-2.5 py-1 text-white shadow-md">Descargar PNG</span>
-        <span className="rounded-full bg-accent px-2.5 py-1 text-white shadow-md">Cartel A4</span>
+      <div className="mt-4 flex flex-wrap justify-center gap-2 text-[11px] font-bold">
+        <span className="rounded-full bg-gray-900 px-3 py-1.5 text-white shadow-md">Descargar PNG</span>
+        <span className="rounded-full bg-accent px-3 py-1.5 text-white shadow-md">Cartel A4</span>
       </div>
     </div>
   )
@@ -127,7 +129,7 @@ function BrandMock() {
               style={{ background: c }}
             />
           ))}
-          <span className="ml-auto text-[11px] font-semibold text-gray-500">Pruébalo</span>
+          <span className="ml-auto text-[11px] font-semibold text-gray-500 max-[380px]:hidden">Pruébalo</span>
         </div>
       </div>
     </div>
@@ -296,10 +298,10 @@ export function Features() {
           </p>
         </div>
 
-        <div ref={ref} className="mt-12 grid gap-5 md:grid-cols-12">
+        <div ref={ref} className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-12">
           {/* Pedidos por WhatsApp (destacado) */}
-          <Reveal className="md:col-span-7">
-            <div className="relative flex h-full flex-col gap-8 overflow-hidden rounded-3xl bg-gray-900 p-6 text-white shadow-sm sm:p-8 lg:flex-row lg:items-center">
+          <Reveal className="md:col-span-2 lg:col-span-7">
+            <div className="relative flex h-full flex-col gap-8 overflow-hidden rounded-3xl bg-gray-900 p-6 text-white shadow-sm sm:p-8 md:flex-row md:items-center">
               <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-accent/20 blur-3xl" aria-hidden="true" />
               <div className="relative flex-1">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-white"><I n="chat" /></span>
@@ -308,7 +310,7 @@ export function Features() {
                   El cliente arma su pedido y te lo envía con un toque, ya ordenado: productos, total, forma de pago y ubicación. Sin comisiones por venta.
                 </p>
                 <ul className="mt-5 space-y-2 text-sm font-medium text-gray-200">
-                  {['Mensaje claro, sin errores de digitación', 'Delivery o recojo en tienda', 'Llega a tu número de siempre'].map((t) => (
+                  {['Mensaje claro, sin errores de digitación', 'Delivery o recojo en tienda', 'Llega a tu número de siempre','se puede vizualizar en la seccion pedidos'].map((t) => (
                     <li key={t} className="flex items-center gap-2">
                       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent/20 text-accent"><I n="check" className="h-3 w-3" /></span>
                       {t}
@@ -316,14 +318,14 @@ export function Features() {
                   ))}
                 </ul>
               </div>
-              <div className="relative flex justify-center lg:justify-end">
+              <div className="relative flex justify-center md:justify-end">
                 <WhatsAppChat shown={shown} />
               </div>
             </div>
           </Reveal>
 
           {/* QR */}
-          <Reveal delay={100} className="md:col-span-5">
+          <Reveal delay={100} className="lg:col-span-5">
             <div className={`${CARD} group`}>
               <span className={CHIP}><I n="qr" /></span>
               <h3 className={`${H3} mt-4`}>Código QR listo para imprimir</h3>
@@ -333,7 +335,7 @@ export function Features() {
           </Reveal>
 
           {/* Marca */}
-          <Reveal delay={0} className="md:col-span-4">
+          <Reveal delay={0} className="lg:col-span-4">
             <div className={CARD}>
               <span className={CHIP}><I n="palette" /></span>
               <h3 className={`${H3} mt-4`}>Con tu marca</h3>
@@ -343,7 +345,7 @@ export function Features() {
           </Reveal>
 
           {/* Productos */}
-          <Reveal delay={100} className="md:col-span-4">
+          <Reveal delay={100} className="lg:col-span-4">
             <div className={CARD}>
               <span className={CHIP}><I n="list" /></span>
               <h3 className={`${H3} mt-4`}>Categorías y productos</h3>
@@ -353,7 +355,7 @@ export function Features() {
           </Reveal>
 
           {/* Promociones */}
-          <Reveal delay={200} className="md:col-span-4">
+          <Reveal delay={200} className="lg:col-span-4">
             <div className={CARD}>
               <span className={CHIP}><I n="tag" /></span>
               <h3 className={`${H3} mt-4`}>Promociones y destacados</h3>
@@ -363,7 +365,7 @@ export function Features() {
           </Reveal>
 
           {/* IA */}
-          <Reveal className="md:col-span-5">
+          <Reveal className="md:col-span-2 lg:col-span-5">
             <div className={CARD}>
               <span className={CHIP}><I n="sparkle" /></span>
               <h3 className={`${H3} mt-4`}>Importación de cartas con IA</h3>
@@ -373,7 +375,7 @@ export function Features() {
           </Reveal>
 
           {/* Estadísticas */}
-          <Reveal delay={100} className="md:col-span-7">
+          <Reveal delay={100} className="md:col-span-2 lg:col-span-7">
             <div className={CARD}>
               <span className={CHIP}><I n="chart" /></span>
               <h3 className={`${H3} mt-4`}>Estadísticas</h3>
@@ -383,7 +385,7 @@ export function Features() {
           </Reveal>
 
           {/* Apoyo */}
-          <Reveal className="md:col-span-4">
+          <Reveal className="lg:col-span-4">
             <Mini
               icon={<Ico d={PATH_STORE} />}
               title="Varias sucursales"
@@ -391,7 +393,7 @@ export function Features() {
               chips={['Sucursal Centro', 'Sucursal Norte']}
             />
           </Reveal>
-          <Reveal delay={100} className="md:col-span-4">
+          <Reveal delay={100} className="lg:col-span-4">
             <Mini
               icon={<Ico d={PATH_PIN} />}
               title="Delivery y recojo"
@@ -399,7 +401,7 @@ export function Features() {
               chips={['🛵 Delivery', '🛍️ Recojo', '📍 Ubicación']}
             />
           </Reveal>
-          <Reveal delay={200} className="md:col-span-4">
+          <Reveal delay={200} className="md:col-span-2 lg:col-span-4">
             <Mini
               icon={<Ico d={PATH_DEVICES} />}
               title="Desde cualquier dispositivo"

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Form'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 interface OrderRow {
   id: string
@@ -323,6 +324,8 @@ export default function OrdersPage() {
         title="Pedidos"
         subtitle="Historial de los pedidos que llegan desde tu carta, de todas tus sucursales."
       />
+
+      <SectionGuide section="orders" restaurantId={restaurant.id} />
 
       {/* Filtros */}
       <div className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs [.panel-dark_&]:border-slate-800/90 [.panel-dark_&]:bg-[#111827]">

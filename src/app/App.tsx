@@ -29,6 +29,7 @@ import PlanPage from '@/features/panel/PlanPage'
 import PrivacyPage from '@/features/public/PrivacyPage'
 import TermsPage from '@/features/public/TermsPage'
 import ComplaintsPage from '@/features/public/ComplaintsPage'
+import CookieNotice from '@/components/CookieNotice'
 
 function PublicMenuRoute() {
   const { slug } = useParams()
@@ -52,6 +53,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <SeoByRoute />
+      <CookieNotice />
       <AuthProvider>
         <ToastProvider>
           <Routes>

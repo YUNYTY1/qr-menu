@@ -5,6 +5,7 @@ import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, StatCard } from '@/
 import { Select } from '@/components/ui/Form'
 import PlanGate from './PlanGate'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 interface Stats {
   days: number; total: number; branch_stats_enabled: boolean
@@ -25,6 +26,7 @@ export default function StatsPage() {
   return (
     <div>
       <PageHeader title="Estadísticas" subtitle="Pedidos y visitas a tu menú digital." />
+      <SectionGuide section="stats" restaurantId={restaurant.id} />
       <PlanGate allowed={limits.stats} feature="Las estadísticas"><Inner rid={restaurant.id} /></PlanGate>
     </div>
   )

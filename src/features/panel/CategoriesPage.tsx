@@ -10,6 +10,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import ImageUpload from '@/components/ui/ImageUpload'
 import Icon from '@/components/ui/Icon'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 interface Form { id?: string; name: string; image_url: string | null; is_visible: boolean }
 
@@ -79,6 +80,7 @@ export default function CategoriesPage() {
     <div>
       <PageHeader title="Categorías" subtitle="Organiza tu carta. El orden aquí es el orden del menú."
         actions={<Button disabled={!canWrite} onClick={() => { setErr(null); setForm({ name: '', image_url: null, is_visible: true }) }}><Icon name="plus" className="h-4 w-4" /> Nueva categoría</Button>} />
+      <SectionGuide section="categories" restaurantId={restaurant.id} />
       {loading && <PageLoader />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && data.length === 0 && <EmptyState title="Aún no tienes categorías" hint="Ejemplos: Pollos a la brasa, Bebidas, Postres." />}

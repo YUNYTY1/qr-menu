@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, PageHeader, Spinner, useToast } from '@/components/ui/Feedback'
 import Icon from '@/components/ui/Icon'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 export default function QRPage() {
   const { restaurant } = useRestaurant()
@@ -33,6 +34,7 @@ export default function QRPage() {
   return (
     <div>
       <PageHeader title="Código QR" subtitle="Imprímelo en tus mesas, mostrador o redes sociales." />
+      <SectionGuide section="qr" restaurantId={restaurant.id} />
       <Card className="mx-auto max-w-md space-y-5 text-center">
         <div className="mx-auto flex h-72 w-72 items-center justify-center rounded-2xl border border-slate-200 bg-white p-3">
           {img ? <img src={img} alt={`Código QR del menú de ${restaurant.name}`} className="h-full w-full" /> : <Spinner className="h-8 w-8 text-slate-400" />}

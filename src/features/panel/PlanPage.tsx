@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase, unwrap } from '@/lib/supabase'
 import { errMsg } from '@/lib/errors'
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge, Card, ErrorBox, PageHeader, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
 import PaymentCheckout, { type PayLine } from './PaymentCheckout'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 const daysUntil = (iso: string) =>
   Math.ceil((Date.parse(`${iso}T00:00:00`) - Date.parse(`${todayLima()}T00:00:00`)) / 86400000)
@@ -87,6 +88,10 @@ export default function PlanPage() {
   const [params] = useSearchParams()
   const pago = params.get('pago')
 
+  const location = useLocation()
+  const setupCardRef = useRef<HTMLDivElement | null>(null)
+  const [highlightSetup, setHighlightSetup] = useState(false)
+
   const { data, loading, error, reload } = useData(async () => {
     const id = restaurant.id
     const [sub, plans, settings, orders, payments] = await Promise.all([
@@ -116,6 +121,28 @@ export default function PlanPage() {
   const [setupNote, setSetupNote] = useState('')
 
   useEffect(() => { if (data?.sub && !planId) setPlanId(data.sub.plan_id) }, [data, planId])
+
+  useEffect(() => {
+    if (!data) return
+    const state = location.state as { focusSetupOffer?: boolean } | null
+    if (!state?.focusSetupOffer) return
+
+    setHighlightSetup(true)
+    const scrollTimer = setTimeout(() => {
+      setupCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 150)
+
+    const clearTimer = setTimeout(() => {
+      setHighlightSetup(false)
+    }, 3500)
+
+    window.history.replaceState({}, '')
+
+    return () => {
+      clearTimeout(scrollTimer)
+      clearTimeout(clearTimer)
+    }
+  }, [data, location.state])
 
   const lastStatus = useRef<string | null>(null)
   useEffect(() => {
@@ -291,6 +318,7 @@ export default function PlanPage() {
   return (
     <div className="max-w-4xl space-y-6 pb-10">
       <PageHeader title="Mi plan" subtitle="Administra tu suscripción, solicita ayuda con tu carta o renueva cuando quieras." />
+      <SectionGuide section="plan" restaurantId={restaurant.id} />
 
       {pago === 'ok' && <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 [.panel-dark_&]:border-emerald-500/30 [.panel-dark_&]:bg-emerald-950/50 [.panel-dark_&]:text-emerald-200">¡Gracias! Estamos confirmando tu pago con Mercado Pago. Tu plan se actualiza en unos segundos.</p>}
       {pago === 'pendiente' && <p className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">Tu pago está pendiente en Mercado Pago. Apenas se apruebe, tu plan se activará solo.</p>}
@@ -401,70 +429,79 @@ export default function PlanPage() {
           )}
 
           {canOrderSetup && (
-            <Card className="flex flex-col justify-between border-slate-200/90 bg-gradient-to-br from-orange-50/40 via-white to-white p-5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:from-slate-900/60 [.panel-dark_&]:via-[#111827] [.panel-dark_&]:to-[#111827]">
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-brand-400 shadow-xs [.panel-dark_&]:bg-slate-800">
-                      <SparklesIcon className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700 [.panel-dark_&]:text-orange-400">Servicio adicional</p>
-                      <h3 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">Configuramos tu carta</h3>
+            <div
+              ref={setupCardRef}
+              className={`rounded-2xl transition-all duration-500 ${
+                highlightSetup
+                  ? 'ring-2 ring-orange-400 ring-offset-2 ring-offset-white dark:ring-offset-[#0b101d] shadow-xl shadow-orange-500/25'
+                  : ''
+              }`}
+            >
+              <Card className="flex h-full flex-col justify-between border-slate-200/90 bg-gradient-to-br from-orange-50/40 via-white to-white p-5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:from-slate-900/60 [.panel-dark_&]:via-[#111827] [.panel-dark_&]:to-[#111827]">
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-brand-400 shadow-xs [.panel-dark_&]:bg-slate-800">
+                        <SparklesIcon className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700 [.panel-dark_&]:text-orange-400">Servicio adicional</p>
+                        <h3 className="text-base font-bold text-slate-900 [.panel-dark_&]:text-white">Configuramos tu carta</h3>
+                      </div>
                     </div>
+                    <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white [.panel-dark_&]:bg-orange-600">
+                      {money('S/', setupPrice)}
+                    </span>
                   </div>
-                  <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white [.panel-dark_&]:bg-orange-600">
-                    {money('S/', setupPrice)}
-                  </span>
+
+                  <p className="mt-3 text-sm leading-relaxed text-slate-600 [.panel-dark_&]:text-slate-300">
+                    Subimos y ordenamos tus categorías, platos y precios por ti. Es un pago único independiente que <strong className="font-semibold text-slate-800 [.panel-dark_&]:text-white">no modifica tu plan ni tu vencimiento</strong>.
+                  </p>
+
+                  {latestPaidSetup && !pendingSetup && (
+                    <p className="mt-2.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 [.panel-dark_&]:bg-emerald-950/50 [.panel-dark_&]:text-emerald-300">
+                      Pago confirmado el {fmtDate(latestPaidSetup.paid_at ?? latestPaidSetup.created_at)}. Nos pondremos en contacto contigo para dejar tu carta lista.
+                    </p>
+                  )}
                 </div>
 
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 [.panel-dark_&]:text-slate-300">
-                  Subimos y ordenamos tus categorías, platos y precios por ti. Es un pago único independiente que <strong className="font-semibold text-slate-800 [.panel-dark_&]:text-white">no modifica tu plan ni tu vencimiento</strong>.
-                </p>
+                <div className="mt-4 pt-2">
+                  {pendingSetup ? (
+                    <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">
+                      Tu solicitud está en revisión. Apenas aprobemos el pago te contactaremos para armar tu carta.
+                    </p>
+                  ) : hasManual ? (
+                    <Button
+                      variant="secondary"
+                      className="w-full justify-center border-slate-300 font-semibold hover:border-brand-500 hover:text-brand-700 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-100 [.panel-dark_&]:hover:border-orange-500 [.panel-dark_&]:hover:bg-slate-700"
+                      onClick={() => setShowSetup((v) => !v)}
+                    >
+                      {showSetup ? 'Ocultar formulario' : `Solicitar configuración por ${money('S/', setupPrice)}`}
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-slate-600 [.panel-dark_&]:text-slate-400">
+                      Para pedir este servicio, escríbenos
+                      {contact ? <> por <a className="font-semibold text-brand-700 underline [.panel-dark_&]:text-orange-400" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
+                    </p>
+                  )}
+                </div>
 
-                {latestPaidSetup && !pendingSetup && (
-                  <p className="mt-2.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 [.panel-dark_&]:bg-emerald-950/50 [.panel-dark_&]:text-emerald-300">
-                    Pago confirmado el {fmtDate(latestPaidSetup.paid_at ?? latestPaidSetup.created_at)}. Nos pondremos en contacto contigo para dejar tu carta lista.
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-4 pt-2">
-                {pendingSetup ? (
-                  <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800 [.panel-dark_&]:border-sky-500/30 [.panel-dark_&]:bg-sky-950/50 [.panel-dark_&]:text-sky-200">
-                    Tu solicitud está en revisión. Apenas aprobemos el pago te contactaremos para armar tu carta.
-                  </p>
-                ) : hasManual ? (
-                  <Button
-                    variant="secondary"
-                    className="w-full justify-center border-slate-300 font-semibold hover:border-brand-500 hover:text-brand-700 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-100 [.panel-dark_&]:hover:border-orange-500 [.panel-dark_&]:hover:bg-slate-700"
-                    onClick={() => setShowSetup((v) => !v)}
-                  >
-                    {showSetup ? 'Ocultar formulario' : `Solicitar configuración por ${money('S/', setupPrice)}`}
-                  </Button>
-                ) : (
-                  <p className="text-xs text-slate-600 [.panel-dark_&]:text-slate-400">
-                    Para pedir este servicio, escríbenos
-                    {contact ? <> por <a className="font-semibold text-brand-700 underline [.panel-dark_&]:text-orange-400" href={`https://wa.me/${contact}`} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.
-                  </p>
-                )}
-              </div>
-
-              {showSetup && hasManual && !pendingSetup &&
-                renderPaymentDetails({
-                  amount: setupPrice,
-                  lines: [{ label: 'Configuración de carta', amount: setupPrice }],
-                  concept: `TuCartaPe · ${restaurant.name} · Configuración de carta`,
-                  hint: 'Apenas lo confirmemos, te escribiremos para recibir tu carta y configurarla.',
-                  file: setupFile,
-                  onFile: setSetupFile,
-                  note: setupNote,
-                  onNote: setSetupNote,
-                  placeholder: 'Ej.: tengo mi carta en PDF o fotos por WhatsApp',
-                  loading: busy === 'setup',
-                  onSubmit: sendSetupProof,
-                })}
-            </Card>
+                {showSetup && hasManual && !pendingSetup &&
+                  renderPaymentDetails({
+                    amount: setupPrice,
+                    lines: [{ label: 'Configuración de carta', amount: setupPrice }],
+                    concept: `TuCartaPe · ${restaurant.name} · Configuración de carta`,
+                    hint: 'Apenas lo confirmemos, te escribiremos para recibir tu carta y configurarla.',
+                    file: setupFile,
+                    onFile: setSetupFile,
+                    note: setupNote,
+                    onNote: setSetupNote,
+                    placeholder: 'Ej.: tengo mi carta en PDF o fotos por WhatsApp',
+                    loading: busy === 'setup',
+                    onSubmit: sendSetupProof,
+                  })}
+              </Card>
+            </div>
           )}
         </div>
       )}

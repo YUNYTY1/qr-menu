@@ -14,6 +14,8 @@ import ImageUpload from '@/components/ui/ImageUpload'
 import Icon, { type IconName } from '@/components/ui/Icon'
 import ImportMenuModal from './ImportMenuModal'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
+import { MenuSetupOffer } from './MenuSetupOffer'
 
 interface Form {
   id?: string
@@ -277,6 +279,8 @@ export default function ProductsPage() {
           </div>
         }
       />
+
+      <SectionGuide section="products" restaurantId={restaurant.id} />
 
       {reached && (
         <p className="anim-pop-in mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 [.panel-dark_&]:border-amber-500/30 [.panel-dark_&]:bg-amber-950/50 [.panel-dark_&]:text-amber-200">
@@ -683,6 +687,8 @@ export default function ProductsPage() {
           }
         }}
       />
+
+      <MenuSetupOffer restaurantId={restaurant.id} />
     </div>
   )
 }

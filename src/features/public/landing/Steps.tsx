@@ -102,7 +102,7 @@ export function Steps() {
           Tres pasos y tu carta está lista.
         </h2>
 
-        <div ref={ref} className="mt-12 grid gap-6 md:grid-cols-3">
+        <div ref={ref} className="mx-auto mt-12 grid max-w-xl gap-6 md:max-w-2xl lg:max-w-none lg:grid-cols-3">
           {/* 01 */}
           <div className={card}>
             <div className="flex items-start justify-between">
@@ -127,7 +127,7 @@ export function Steps() {
           </div>
 
           {/* 02 */}
-          <div className={`${card} shadow-xl shadow-orange-900/5 md:-mt-2`}>
+          <div className={`${card} shadow-xl shadow-orange-900/5 lg:-mt-2`}>
             <div className="flex items-start justify-between">
               <span className={num}>02</span>
               <span className={iconBox}><I n="qr" /></span>

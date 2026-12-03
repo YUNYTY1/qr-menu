@@ -144,29 +144,29 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
 
       {step === 'pick' && (
         <>
-          <p className="text-sm text-slate-600">Sube una foto o PDF de tu carta (hasta 4 archivos). La IA lee las categorías, productos y precios, y tú revisas todo antes de guardar.</p>
+          <p className="text-sm text-slate-600 [.panel-dark_&]:text-slate-300">Sube una foto o PDF de tu carta (hasta 4 archivos). La IA lee las categorías, productos y precios, y tú revisas todo antes de guardar.</p>
           <input ref={inputRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => pick(e.target.files)} />
           <button onClick={() => inputRef.current?.click()} disabled={files.length >= 4}
-            className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-8 text-sm text-slate-500 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">
+            className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-8 text-sm text-slate-500 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50 [.panel-dark_&]:border-slate-600 [.panel-dark_&]:text-slate-300 [.panel-dark_&]:hover:border-orange-400 [.panel-dark_&]:hover:text-orange-400">
             <span className="font-semibold">Elegir fotos o PDF de la carta</span>
             <span className="text-xs">JPG, PNG, WEBP o PDF (máx. 5 MB por PDF)</span>
           </button>
           {files.length > 0 && (
             <ul className="space-y-2">
               {files.map((f, i) => (
-                <li key={i} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                <li key={i} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-800 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-100">
                   <span className="truncate">{f.name}</span>
-                  <button onClick={() => setFiles(files.filter((_, k) => k !== i))} className="ml-3 text-xs font-semibold text-red-600">Quitar</button>
+                  <button onClick={() => setFiles(files.filter((_, k) => k !== i))} className="ml-3 text-xs font-semibold text-red-600 [.panel-dark_&]:text-red-400">Quitar</button>
                 </li>
               ))}
             </ul>
           )}
-          <p className="text-xs text-slate-500">Funciona mejor con fotos nítidas, de frente y con buena luz. Los archivos se envían a un servicio de IA para leer el texto y no se guardan.</p>
+          <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">Funciona mejor con fotos nítidas, de frente y con buena luz. Los archivos se envían a un servicio de IA para leer el texto y no se guardan.</p>
         </>
       )}
 
       {step === 'loading' && (
-        <div className="flex flex-col items-center gap-3 py-12 text-slate-500">
+        <div className="flex flex-col items-center gap-3 py-12 text-slate-500 [.panel-dark_&]:text-slate-300">
           <Spinner className="h-8 w-8" />
           <p className="text-sm">La IA está leyendo tu carta… puede tardar unos segundos.</p>
         </div>
@@ -175,23 +175,23 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
       {step === 'review' && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-slate-600">Revisa y corrige. Desmarca lo que no quieras importar. Los precios en <span className="font-semibold text-amber-700">ámbar</span> están en {currency} 0.00 y conviene verificarlos.</p>
-            <div className="flex gap-3 text-xs font-semibold text-brand-700">
+            <p className="text-sm text-slate-600 [.panel-dark_&]:text-slate-300">Revisa y corrige. Desmarca lo que no quieras importar. Los precios en <span className="font-semibold text-amber-700 [.panel-dark_&]:text-amber-400">ámbar</span> están en {currency} 0.00 y conviene verificarlos.</p>
+            <div className="flex gap-3 text-xs font-semibold text-brand-700 [.panel-dark_&]:text-orange-400">
               <button onClick={() => setAll(true)}>Marcar todo</button>
               <button onClick={() => setAll(false)}>Desmarcar todo</button>
             </div>
           </div>
-          {overLimit && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Tu plan solo permite {slots} producto(s) más. Desmarca {selected - slots} para continuar.</p>}
+          {overLimit && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 [.panel-dark_&]:bg-amber-500/10 [.panel-dark_&]:text-amber-300">Tu plan solo permite {slots} producto(s) más. Desmarca {selected - slots} para continuar.</p>}
           <div className="space-y-5">
             {cats.map((c, ci) => {
               const exists = existing.some((e) => norm(e.name) === norm(c.name))
               return (
-                <div key={ci} className="rounded-xl border border-slate-200">
-                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 p-3">
+                <div key={ci} className="rounded-xl border border-slate-200 [.panel-dark_&]:border-slate-700">
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 p-3 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800/70">
                     <Input value={c.name} onChange={(e) => setCatName(ci, e.target.value)} className="max-w-xs font-semibold" aria-label="Nombre de la categoría" />
-                    <span className="text-xs text-slate-500">{exists ? 'Se agregará a la categoría existente' : 'Categoría nueva'}</span>
+                    <span className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">{exists ? 'Se agregará a la categoría existente' : 'Categoría nueva'}</span>
                   </div>
-                  <div className="divide-y divide-slate-100">
+                  <div className="divide-y divide-slate-100 [.panel-dark_&]:divide-slate-700">
                     {c.products.map((r, ri) => {
                       const zero = parsePrice(r.price) === 0
                       return (
@@ -202,7 +202,7 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
                             <Input value={r.description} onChange={(e) => setRow(ci, ri, { description: e.target.value })} maxLength={600} placeholder="Descripción (opcional)" aria-label="Descripción" className="!text-xs" />
                           </div>
                           <Input value={r.price} inputMode="decimal" onChange={(e) => setRow(ci, ri, { price: e.target.value })} aria-label="Precio"
-                            className={zero || parsePrice(r.price) === null ? '!border-amber-400 !bg-amber-50' : ''} />
+                            className={zero || parsePrice(r.price) === null ? '!border-amber-400 !bg-amber-50 !text-amber-900 [.panel-dark_&]:!bg-amber-500/10 [.panel-dark_&]:!text-amber-200' : ''} />
                         </div>
                       )
                     })}
@@ -213,7 +213,7 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
           </div>
         </>
       )}
-      {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
+      {err && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 [.panel-dark_&]:bg-red-500/10 [.panel-dark_&]:text-red-300">{err}</p>}
     </Modal>
   )
 }

@@ -15,6 +15,7 @@ import ImageUpload from '@/components/ui/ImageUpload'
 import MenuView from '@/features/public-menu/MenuView'
 import { MENU_EFFECT_OPTIONS, type MenuEffect } from '@/features/public-menu/MenuEffects'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 type ThemeWithEffect = Theme & { menu_effect?: MenuEffect | null }
@@ -250,6 +251,8 @@ function Editor({ data, canWrite, advanced, onSaved }: {
           ) : undefined
         }
       />
+
+      <SectionGuide section="theme" restaurantId={restaurant.id} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">

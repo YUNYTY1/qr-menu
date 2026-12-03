@@ -31,7 +31,7 @@ export function Plans({ data, trial }: { data: PublicPlansResponse | null | unde
 
         <div
           className={`mx-auto mt-12 grid items-stretch gap-6 text-left ${
-            plans.length === 3 ? 'max-w-6xl md:grid-cols-3' : 'max-w-4xl md:grid-cols-2'
+            plans.length === 3 ? 'max-w-md lg:max-w-6xl lg:grid-cols-3' : 'max-w-md md:max-w-4xl md:grid-cols-2'
           }`}
         >
           {!data && [0, 1].map((k) => <div key={k} className="h-[480px] animate-pulse rounded-3xl bg-gray-100" />)}
@@ -64,6 +64,7 @@ export function Plans({ data, trial }: { data: PublicPlansResponse | null | unde
                   <Item on={!!l.advanced_theme}>Personalización avanzada</Item>
                   <Item on={!!l.promotions}>Promociones</Item>
                   <Item on={!!l.stats}>Estadísticas</Item>
+                  <Item>Pedidos Ilimitados</Item>
                   {l.max_branches > 1 && <Item>Hasta {l.max_branches} sucursales</Item>}
                 </ul>
                 <Link

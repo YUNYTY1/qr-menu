@@ -12,6 +12,7 @@ import ImageUpload from '@/components/ui/ImageUpload'
 import Icon from '@/components/ui/Icon'
 import PlanGate from './PlanGate'
 import { useRestaurant } from './RestaurantContext'
+import { SectionGuide } from './SectionGuide'
 
 interface Form {
   id?: string
@@ -42,6 +43,7 @@ export default function PromotionsPage() {
         title="Promociones"
         subtitle="Sube tus banners promocionales. En el carrusel se ven limpios; al tocarlos se amplían y, si tienen precio, se pueden pedir."
       />
+      <SectionGuide section="promotions" restaurantId={restaurant.id} />
       <PlanGate allowed={limits.promotions} feature="Las promociones">
         <Inner rid={restaurant.id} currency={restaurant.currency || 'S/'} canWrite={canWrite} />
       </PlanGate>
