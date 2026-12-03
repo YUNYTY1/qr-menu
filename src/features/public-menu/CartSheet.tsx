@@ -16,6 +16,9 @@ import Icon from '@/components/ui/Icon'
 import { useCart } from './cart'
 import { Sheet } from './MenuSheets'
 
+/** Id interno de la sucursal "Principal" (el local del restaurante). Nunca se envía a la base de datos: el pedido va sin sucursal. */
+export const PRINCIPAL_BRANCH_ID = 'principal'
+
 const FIELD = 'w-full rounded-xl border border-[var(--card-border)] bg-transparent px-3.5 py-2.5 text-sm outline-none placeholder:text-[var(--card-muted)] focus:border-[var(--primary)]'
 
 export function CartSheet({
@@ -118,7 +121,7 @@ export function CartSheet({
         p_cash_amount: paymentMethod === 'efectivo' ? cashAmount.trim() || null : null,
         p_notes: notes.trim() || null,
         p_items: cart.lines.map((l) => ({ id: l.id, qty: l.qty, kind: l.kind })),
-        p_branch: branch?.id ?? null,
+        p_branch: branch && branch.id !== PRINCIPAL_BRANCH_ID ? branch.id : null,
       })
 
       if (error) {
@@ -298,10 +301,20 @@ export function CartSheet({
                 <select
                   value={branchId ?? ''}
                   onChange={(e) => onBranch(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--card-text)] outline-none focus:border-[var(--primary)]"
                 >
-                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.id === PRINCIPAL_BRANCH_ID ? `${b.name} (principal)` : b.name}
+                    </option>
+                  ))}
                 </select>
+                {branch?.address && (
+                  <span className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[var(--card-muted)]">
+                    <Icon name="location" className="h-3 w-3 shrink-0 text-[var(--primary)]" />
+                    <span className="truncate">{branch.address}</span>
+                  </span>
+                )}
               </label>
             )}
 

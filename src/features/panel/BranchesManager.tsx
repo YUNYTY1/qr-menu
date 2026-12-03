@@ -6,7 +6,7 @@ import { parseMapLocation } from '@/lib/maps'
 import { useData } from '@/hooks/useData'
 import type { Branch } from '@/types'
 import { Button, IconButton } from '@/components/ui/Button'
-import { Card, EmptyState, ErrorBox, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
+import { Card, ErrorBox, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
 import { Field, Input, Toggle } from '@/components/ui/Form'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import Icon from '@/components/ui/Icon'
@@ -21,6 +21,19 @@ const blank = {
   whatsapp: '',
   image_url: null as string | null,
   is_active: true,
+}
+
+const MUTED = 'text-slate-500 [.panel-dark_&]:text-slate-400'
+const TITLE = 'text-slate-900 [.panel-dark_&]:text-white'
+const ROW = 'flex items-center gap-3 rounded-xl border p-3 transition'
+
+/** Miniatura redonda: foto, o logo, o la inicial del nombre */
+function Thumb({ src, alt, fallback }: { src?: string | null; alt: string; fallback: string }) {
+  return (
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-500 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800 [.panel-dark_&]:text-slate-300">
+      {src ? <img src={src} alt={alt} className="h-full w-full object-cover" /> : fallback.charAt(0).toUpperCase()}
+    </div>
+  )
 }
 
 export default function BranchesManager() {
@@ -79,10 +92,10 @@ export default function BranchesManager() {
         <div>
           <h2 className="font-semibold">Sucursales</h2>
           {noExtraBranches ? (
-            <p className="text-xs text-slate-500">Tu plan incluye 1 local (el principal).</p>
+            <p className={`text-xs ${MUTED}`}>Tu plan incluye 1 local (el principal).</p>
           ) : (
-            <p className="text-xs text-slate-500">
-              {count} de {max < 0 ? 'ilimitadas' : max} permitidas por tu plan
+            <p className={`text-xs ${MUTED}`}>
+              Tu local principal + {count} de {max < 0 ? 'ilimitadas' : max} sucursales adicionales
               {isSuperadmin ? ' · Modo Superadmin' : ''}
             </p>
           )}
@@ -95,7 +108,7 @@ export default function BranchesManager() {
       </div>
 
       {noExtraBranches && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 [.panel-dark_&]:border-amber-500/30 [.panel-dark_&]:bg-amber-500/10 [.panel-dark_&]:text-amber-200">
           Las sucursales adicionales están disponibles desde el plan <strong>Profesional</strong>.
           {count > 0
             ? ' Tus sucursales anteriores están guardadas, pero permanecen ocultas en la carta y bloqueadas hasta que actualices tu plan.'
@@ -105,31 +118,45 @@ export default function BranchesManager() {
 
       {loading && <PageLoader />}
       {error && <ErrorBox message={error} onRetry={reload} />}
-      {!noExtraBranches && data && data.length === 0 && (
-        <EmptyState title="Sin sucursales" hint="Agrega sedes adicionales si manejas más de un local." />
-      )}
+      <div className="space-y-2.5">
+        {/* Local principal: sus datos se editan en "Datos del restaurante", arriba */}
+        {!noExtraBranches && (
+          <div className={`${ROW} border-orange-300 bg-orange-50/60 [.panel-dark_&]:border-orange-500/40 [.panel-dark_&]:bg-orange-500/5`}>
+            <Thumb src={restaurant.logo_url} alt={restaurant.name} fallback={restaurant.name} />
+            <div className="min-w-0 flex-1">
+              <p className={`flex flex-wrap items-center gap-1.5 font-semibold ${TITLE}`}>
+                <span className="truncate">{restaurant.name}</span>
+                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Principal</span>
+              </p>
+              <p className={`truncate text-sm ${MUTED}`}>
+                {[restaurant.address, restaurant.whatsapp].filter(Boolean).join(' · ') || 'Completa la dirección en “Datos del restaurante”'}
+              </p>
+            </div>
+            <IconButton
+              label="Editar local principal"
+              onClick={() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+                toast('Edita los datos de tu local principal en “Datos del restaurante”.')
+              }}
+            >
+              <Icon name="edit" />
+            </IconButton>
+          </div>
+        )}
 
-      <div className="divide-y divide-slate-100">
         {data?.map((b, idx) => {
           const lockedByPlan = noExtraBranches || (!isSuperadmin && max >= 0 && idx >= max)
           return (
-            <div key={b.id} className={`flex items-center gap-3 py-3 ${lockedByPlan ? 'opacity-60' : ''}`}>
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-500">
-                {b.image_url ? (
-                  <img src={b.image_url} alt={b.name} className="h-full w-full object-cover" />
-                ) : restaurant.logo_url ? (
-                  <img src={restaurant.logo_url} alt={b.name} className="h-full w-full object-cover" />
-                ) : (
-                  b.name.charAt(0).toUpperCase()
-                )}
-              </div>
+            <div key={b.id} className={`${ROW} border-slate-200 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:bg-slate-800/40 ${lockedByPlan ? 'opacity-60' : ''}`}>
+              <Thumb src={b.image_url || restaurant.logo_url} alt={b.name} fallback={b.name} />
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-1.5 font-medium">
-                  <span>{b.name}</span>
+                <p className={`flex flex-wrap items-center gap-1.5 font-semibold ${TITLE}`}>
+                  <span className="truncate">{b.name}</span>
+                  <span className={`text-xs font-medium ${MUTED}`}>Sucursal {idx + 2}</span>
                   {lockedByPlan && <Pill>Oculta por plan</Pill>}
                   {!lockedByPlan && !b.is_active && <Pill>Inactiva</Pill>}
                 </p>
-                <p className="truncate text-sm text-slate-500">{[b.address, b.whatsapp].filter(Boolean).join(' · ')}</p>
+                <p className={`truncate text-sm ${MUTED}`}>{[b.address, b.whatsapp].filter(Boolean).join(' · ')}</p>
               </div>
               {!lockedByPlan && (
                 <>
@@ -160,6 +187,12 @@ export default function BranchesManager() {
             </div>
           )
         })}
+
+        {!noExtraBranches && data && data.length === 0 && (
+          <p className={`rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm [.panel-dark_&]:border-slate-700 ${MUTED}`}>
+            Agrega otra sede y tus clientes podrán elegir en qué sucursal pedir.
+          </p>
+        )}
       </div>
 
       <Modal
