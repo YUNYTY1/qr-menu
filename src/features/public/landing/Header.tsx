@@ -61,11 +61,11 @@ export function Header() {
   return (
     <header
       className={`sticky top-0 z-30 border-b transition-all duration-700 ease-out ${mounted ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'} ${
-        scrolled || open ? 'border-orange-100 bg-cream/80 shadow-md shadow-orange-900/5 backdrop-blur-md' : 'border-transparent bg-cream/95'
+        scrolled || open ? 'border-orange-100 bg-cream/95 shadow-md shadow-orange-900/5 backdrop-blur-lg' : 'border-transparent bg-cream/95'
       }`}
     >
       <div className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 transition-[padding] duration-300 ${scrolled ? 'py-2' : 'py-2.5'}`}>
-        <a href="#top" onClick={() => setOpen(false)} className="group flex shrink-0 items-center">
+        <a href="#top" onClick={() => setOpen(false)} className="group flex shrink-0 items-center rounded-lg outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
           <img
             src="/landing/logo-underty.png"
             alt="TuCartaPe By Underty"

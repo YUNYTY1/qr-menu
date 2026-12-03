@@ -2,10 +2,13 @@ import { Link } from 'react-router-dom'
 import { NAV } from './shared'
 
 // ✏️ Datos del pie. Si dejas WHATSAPP vacío ('') ese botón no se muestra.
-// Escríbelo con código de país y sin espacios, por ejemplo: '51999999999'
+// Puedes escribirlo con o sin "+" y con espacios: se limpia solo.
 const CORREO = 'grupounderty@gmail.com'
 const WHATSAPP = '+51989715909'
 const TIKTOK = 'https://www.tiktok.com/@matias_he16'
+
+// wa.me solo acepta números, sin "+" ni espacios
+const WHATSAPP_DIGITS = WHATSAPP.replace(/\D/g, '')
 
 const colTitle = 'text-xs font-bold uppercase tracking-widest text-gray-400'
 const linkCls = 'text-sm text-gray-300 transition hover:text-white'
@@ -20,14 +23,10 @@ export function Footer() {
           {/* Marca */}
           <div>
             <a href="#top" className="inline-flex items-center rounded-xl bg-white/95 px-3 py-2 shadow-sm transition-transform hover:scale-[1.02]">
-              <img
-                src="/landing/logo-underty.png"
-                alt="TuCartaPe By Underty"
-                className="h-15 w-auto object-contain sm:h-16"
-              />
+              <img src="/landing/logo-underty.png" alt="TuCartaPe By Underty" className="h-15 w-auto object-contain sm:h-16" />
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-gray-300">
-              Carta digital QR personalizable con pedidos ilimitados por WhatsApp. Simple y sin complicaciones
+              Carta digital QR personalizable con pedidos ilimitados por WhatsApp. Simple y sin complicaciones.
             </p>
             <p className="mt-3 text-sm text-gray-400">Un producto de UNDERTY</p>
           </div>
@@ -71,9 +70,9 @@ export function Footer() {
               {CORREO}
             </a>
             <div className="mt-4 flex gap-3">
-              {WHATSAPP && (
+              {WHATSAPP_DIGITS && (
                 <a
-                  href={`https://wa.me/${WHATSAPP}`}
+                  href={`https://wa.me/${WHATSAPP_DIGITS}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Escríbenos por WhatsApp"
@@ -102,8 +101,8 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col gap-2 border-t border-white/10 pt-6 text-sm text-gray-400 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()}  UNDERTY. Todos los derechos reservados.</p>
-          <p>Lima, Peru 🇵🇪</p>
+          <p>© {new Date().getFullYear()} UNDERTY. Todos los derechos reservados.</p>
+          <p>Lima, Perú 🇵🇪</p>
         </div>
       </div>
     </footer>
