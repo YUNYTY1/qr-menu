@@ -65,24 +65,23 @@ export function ProductCard({
       case 'plana':
         return 'rounded-none border-b border-[var(--border)] bg-transparent'
       case 'sombra':
-        return 'rounded-3xl bg-[var(--surface)] shadow-lg shadow-black/10'
+        return 'rounded-3xl bg-[var(--product-card-bg)] shadow-lg shadow-black/10'
       case 'suave':
-        return 'rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] shadow-sm shadow-black/5'
+        return 'rounded-2xl border border-[var(--product-card-border)] bg-[var(--product-card-bg)] shadow-sm shadow-black/5'
       case 'elevada':
-        return 'rounded-3xl bg-[var(--surface)] shadow-xl shadow-black/15'
+        return 'rounded-3xl bg-[var(--product-card-bg)] shadow-xl shadow-black/15'
       case 'borde':
-        return 'rounded-2xl border-[1.5px] border-[var(--card-border)] bg-[var(--surface)]'
+        return 'rounded-2xl border-[1.5px] border-[var(--product-card-border)] bg-[var(--product-card-bg)]'
       default:
-        return 'rounded-3xl border border-[var(--card-border)] bg-[var(--surface)]'
+        return 'rounded-3xl border border-[var(--product-card-border)] bg-[var(--product-card-bg)]'
     }
   })()
-  const ink = plana ? 'text-[var(--text)]' : 'text-[var(--card-text)]'
-  const soft = plana ? 'text-[var(--muted)]' : 'text-[var(--card-muted)]'
+  const ink = plana ? 'text-[var(--text)]' : 'text-[var(--product-card-text)]'
+  const soft = plana ? 'text-[var(--muted)]' : 'text-[var(--product-card-muted)]'
   const layout = theme.layout
   const name = prettyTitle(p.name)
   const desc = p.description ? prettySentence(p.description) : ''
   const pop = { animationDelay: `${Math.min(delay, 8) * 45}ms` }
-  const base = `anim-pop-in relative cursor-pointer overflow-hidden transition duration-300 active:scale-[0.99] ${ink} ${card}`
 
   // ---- Cuadrícula simple: estilo limpio de 2 columnas con foto arriba, botón + flotante, precio y nombre ----
   if (layout === 'simple') {
@@ -114,7 +113,7 @@ export function ProductCard({
   // ---- Cuadrícula (2 columnas) y Carrusel: tarjeta vertical con foto cuadrada ----
   if (layout === 'cuadricula' || layout === 'carrusel') {
     return (
-      <article onClick={onOpen} style={pop} className={`${base} flex flex-col ${layout === 'carrusel' ? 'w-36 shrink-0 snap-start sm:w-40' : ''}`}>
+      <article onClick={onOpen} style={pop} className={`${baseCard(ink, card)} flex flex-col ${layout === 'carrusel' ? 'w-36 shrink-0 snap-start sm:w-40' : ''}`}>
         <div className="relative">
           <Media p={p} available={available} className="aspect-square w-full" />
           {!available && <span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white">Agotado</span>}
@@ -135,7 +134,7 @@ export function ProductCard({
   // ---- Cuadrícula compacta (3 columnas): foto, nombre y precio; el detalle se ve al tocar ----
   if (layout === 'compacta') {
     return (
-      <article onClick={onOpen} style={pop} className={`${base} flex flex-col`}>
+      <article onClick={onOpen} style={pop} className={`${baseCard(ink, card)} flex flex-col`}>
         <div className="relative">
           <Media p={p} available={available} className="aspect-square w-full" />
           {!available && <span className="absolute left-1 top-1 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">Agotado</span>}
@@ -153,7 +152,7 @@ export function ProductCard({
   // ---- Lista solo texto: sin fotos, ideal para cartas largas ----
   if (layout === 'texto') {
     return (
-      <article onClick={onOpen} style={pop} className={`${base} flex items-start gap-3 px-3.5 py-3`}>
+      <article onClick={onOpen} style={pop} className={`${baseCard(ink, card)} flex items-start gap-3 px-3.5 py-3`}>
         <div className="min-w-0 flex-1">
           {!available && <span className={`mb-1 inline-block ${SOLD_OUT_BADGE}`}>Agotado</span>}
           <h3 className="break-words text-[15px] font-bold leading-snug">{name}</h3>
@@ -182,7 +181,7 @@ export function ProductCard({
   const pad = compact ? 'py-3 pl-3' : preview ? 'p-3' : 'p-3 sm:p-4'
 
   return (
-    <article onClick={onOpen} style={pop} className={`${base} flex ${big ? 'flex-col' : 'flex-row'}`}>
+    <article onClick={onOpen} style={pop} className={`${baseCard(ink, card)} flex ${big ? 'flex-col' : 'flex-row'}`}>
       {hasImg && <Thumb p={p} available={available} className={imgCls} />}
       <div className={`flex min-w-0 flex-1 flex-col ${pad}`}>
         {!available && <span className={`mb-1 inline-block w-fit ${SOLD_OUT_BADGE}`}>Agotado</span>}
@@ -198,4 +197,8 @@ export function ProductCard({
       </div>
     </article>
   )
+}
+
+function baseCard(ink: string, card: string) {
+  return `anim-pop-in relative cursor-pointer overflow-hidden transition duration-300 active:scale-[0.99] ${ink} ${card}`
 }

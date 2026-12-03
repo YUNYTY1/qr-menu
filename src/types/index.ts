@@ -112,8 +112,12 @@ export interface Product {
 
 export type CardStyle = 'redondeada' | 'plana' | 'sombra' | 'suave' | 'elevada' | 'borde'
 export type BgMode = 'plantilla' | 'color' | 'degradado' | 'textura'
-export type BgGradient = 'atardecer' | 'oceano' | 'menta' | 'rosa' | 'arena' | 'noche' | 'bosque' | 'vino' | 'uva'
-export type BgTexture = 'puntos' | 'lineas' | 'cuadricula' | 'papel'
+export type BgGradient =
+  | 'atardecer' | 'oceano' | 'menta' | 'rosa' | 'arena' | 'noche' | 'bosque' | 'vino' | 'uva'
+  | 'bicolor_crema' | 'diagonal_brisa' | 'franja_noche' | 'aura_calida' | 'aura_neon'
+export type BgTexture =
+  | 'puntos' | 'lineas' | 'cuadricula' | 'papel'
+  | 'aura_suave' | 'doble_aura' | 'corte_superior'
 
 export interface Theme {
   restaurant_id?: string
@@ -121,6 +125,7 @@ export interface Theme {
   primary_color: string
   secondary_color: string
   button_color: string
+  product_card_color?: string | null
   font: 'Inter' | 'Poppins' | 'Montserrat' | 'Playfair Display' | 'Lora'
   card_style: CardStyle
   layout: 'horizontal' | 'cuadricula' | 'compacta' | 'lista' | 'grande' | 'carrusel' | 'texto' | 'simple'

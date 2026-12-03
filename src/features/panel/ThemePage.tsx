@@ -124,7 +124,7 @@ export default function ThemePage() {
       unwrap<Branch[]>(supabase.from('branches').select('*').eq('restaurant_id', id).eq('is_active', true)),
     ])
     return {
-      theme: { menu_effect: 'none', ...DEFAULT_THEME, ...(theme ?? {}) } as ThemeWithEffect,
+      theme: { menu_effect: 'none', product_card_color: '#ffffff', ...DEFAULT_THEME, ...(theme ?? {}) } as ThemeWithEffect,
       categories,
       products,
       promotions,
@@ -213,6 +213,8 @@ function Editor({ data, canWrite, advanced, onSaved }: {
   async function save() {
     for (const k of ['primary_color', 'secondary_color', 'button_color', 'bg_color'] as const)
       if (!HEX.test(theme[k])) return toast('Los colores deben tener formato #RRGGBB', 'error')
+    if (theme.product_card_color && !HEX.test(theme.product_card_color))
+      return toast('Los colores deben tener formato #RRGGBB', 'error')
     setBusy(true)
     try {
       await unwrap(supabase.from('restaurants').update({ logo_url: logo, cover_url: cover }).eq('id', restaurant.id))
@@ -277,6 +279,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
             <div className="grid gap-4 sm:grid-cols-2">
               <ColorField label="Color de la Card" value={theme.secondary_color} onChange={(v) => set('secondary_color', v)} disabled={lock} />
               <ColorField label="Color de botones" value={theme.button_color} onChange={(v) => set('button_color', v)} disabled={lock} />
+              <ColorField label="Color de tarjeta de producto" value={theme.product_card_color || '#ffffff'} onChange={(v) => set('product_card_color', v)} disabled={lock} />
               <Field label="Plantilla">
                 <Select value={theme.template} disabled={lock} onChange={(e) => set('template', e.target.value as Theme['template'])}>
                   {TEMPLATES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
