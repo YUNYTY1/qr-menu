@@ -14,6 +14,10 @@ const PHONES = [
   { src: '/landing/carta-10.png', alt: 'Negocio 10' },
   { src: '/landing/carta-11.png', alt: 'Negocio 11' },
   { src: '/landing/carta-12.png', alt: 'Negocio 12' },
+  { src: '/landing/carta-13.png', alt: 'Negocio 13' },
+  { src: '/landing/carta-14.png', alt: 'Negocio 14' },
+  { src: '/landing/carta-15.png', alt: 'Negocio 15' },
+  { src: '/landing/carta-16.png', alt: 'Negocio 16' },
 ]
 
 function PhoneSlot({ src, alt }: { src: string; alt: string }) {

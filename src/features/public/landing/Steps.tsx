@@ -142,7 +142,7 @@ export function Steps() {
               </div>
             </div>
             <h3 className="mt-6 text-xl font-extrabold">Comparte tu código QR</h3>
-            <p className="mt-1 text-gray-600">Tus clientes podrán acceder a tu menú desde cualquier celular.</p>
+            <p className="mt-1 text-gray-600">Tus clientes podrán acceder a tu productos desde cualquier celular.</p>
           </div>
 
           {/* 03 */}

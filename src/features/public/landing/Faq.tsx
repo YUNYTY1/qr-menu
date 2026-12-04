@@ -78,7 +78,7 @@ export function Cta({ trial }: { trial: number }) {
         <span className="absolute -bottom-24 -right-10 h-80 w-80 rounded-full bg-black/15" />
         <div className="relative">
           <h2 className="mx-auto max-w-xl font-display text-3xl font-bold leading-tight sm:text-5xl">
-            Tu restaurante merece una carta digital a su altura.
+            Tu Negocio merece una carta digital a su altura.
           </h2>
           <p className="mx-auto mt-4 max-w-md text-lg">
             Empieza hoy a digitalizar tu negocio y recibe pedidos directamente por WhatsApp.

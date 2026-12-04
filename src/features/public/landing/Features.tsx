@@ -56,6 +56,7 @@ function WhatsAppChat({ shown }: { shown: boolean }) {
           <p className="mt-1 font-bold">💰 Total: S/ 48.00</p>
           <p className="mt-1">🛵 Delivery · 📍 Ubicación enviada</p>
           <p>💳 Pago: Yape</p>
+          <p>🧾 Boleta: TuCartaPe.Boleta</p>
           <p className="mt-1 text-right text-[10px] text-white/60">8:42 p. m. ✓✓</p>
         </div>
         <div style={show(900)} className="max-w-[80%] rounded-xl rounded-tl-sm bg-[#1f2c34] px-3 py-2 text-[12px] text-white shadow transition-all duration-500">
@@ -236,7 +237,7 @@ function StatsMock({ shown }: { shown: boolean }) {
     <div className="mt-auto pt-5">
       <div className="rounded-2xl bg-gray-100 p-4">
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Platos más vistos</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Productos más vistos</p>
           <Tag>Ejemplo</Tag>
         </div>
         <ul className="space-y-3">
@@ -294,7 +295,7 @@ export function Features() {
             </h2>
           </div>
           <p className="max-w-md text-lg leading-relaxed text-gray-600 lg:justify-self-end">
-            Herramientas pensadas para restaurantes que reciben pedidos por WhatsApp, sin comisiones y sin instalar nada.
+            Herramientas pensadas para negocios que reciben pedidos por WhatsApp, sin comisiones y sin instalar nada.
           </p>
         </div>
 
@@ -329,7 +330,7 @@ export function Features() {
             <div className={`${CARD} group`}>
               <span className={CHIP}><I n="qr" /></span>
               <h3 className={`${H3} mt-4`}>Código QR listo para imprimir</h3>
-              <p className={P}>Descarga tu QR y el cartel A4 para mesas y mostrador. Tus clientes lo escanean y piden.</p>
+              <p className={P}>Descarga o comparte tu QR y colocalo en el cartel A4, en mesas y mostrador. Tus clientes lo escanean y piden.</p>
               <PosterMock />
             </div>
           </Reveal>
@@ -359,7 +360,7 @@ export function Features() {
             <div className={CARD}>
               <span className={CHIP}><I n="tag" /></span>
               <h3 className={`${H3} mt-4`}>Promociones y destacados</h3>
-              <p className={P}>Resalta tus mejores platos del día con etiquetas de promoción.</p>
+              <p className={P}>Resalta tus mejores productos del día con etiquetas de promoción.</p>
               <PromoMock />
             </div>
           </Reveal>
@@ -369,7 +370,7 @@ export function Features() {
             <div className={CARD}>
               <span className={CHIP}><I n="sparkle" /></span>
               <h3 className={`${H3} mt-4`}>Importación de cartas con IA</h3>
-              <p className={P}>Sube una foto o PDF y la inteligencia artificial arma tu menú. Tú solo revisas.</p>
+              <p className={P}>Sube una foto o PDF y la inteligencia artificial arma tu carta. Tú solo revisas.</p>
               <AiMock shown={shown} />
             </div>
           </Reveal>
@@ -379,7 +380,7 @@ export function Features() {
             <div className={CARD}>
               <span className={CHIP}><I n="chart" /></span>
               <h3 className={`${H3} mt-4`}>Estadísticas</h3>
-              <p className={P}>Mira qué platos llaman más la atención y decide qué destacar.</p>
+              <p className={P}>Mira qué productos llaman más la atención y decide qué destacar.</p>
               <StatsMock shown={shown} />
             </div>
           </Reveal>

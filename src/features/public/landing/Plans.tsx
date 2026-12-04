@@ -58,7 +58,7 @@ export function Plans({ data, trial }: { data: PublicPlansResponse | null | unde
                 </p>
                 <ul className="mt-6 flex-1">
                   <Item>{l.max_products < 0 ? 'Productos ilimitados' : `Hasta ${l.max_products} productos`}</Item>
-                  <Item>Menú digital + código QR</Item>
+                  <Item>Carta digital + código QR</Item>
                   <Item>Pedidos por WhatsApp</Item>
                   <Item>Importar carta con IA</Item>
                   <Item on={!!l.advanced_theme}>Personalización avanzada</Item>

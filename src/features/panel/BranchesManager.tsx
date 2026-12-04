@@ -129,7 +129,7 @@ export default function BranchesManager() {
                 <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Principal</span>
               </p>
               <p className={`truncate text-sm ${MUTED}`}>
-                {[restaurant.address, restaurant.whatsapp].filter(Boolean).join(' · ') || 'Completa la dirección en “Datos del restaurante”'}
+                {[restaurant.address, restaurant.whatsapp].filter(Boolean).join(' · ') || 'Completa la dirección en “Datos del Negocio”'}
               </p>
             </div>
             <IconButton

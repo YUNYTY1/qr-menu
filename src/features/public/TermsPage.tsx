@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     title: '1. El servicio',
     text: [
-      `TuCartaPe, a cargo de ${RESPONSABLE}, permite a restaurantes crear una carta digital con código QR y recibir pedidos por WhatsApp. Al crear una cuenta o usar el servicio aceptas estos términos y la Política de privacidad.`,
+      `TuCartaPe, a cargo de ${RESPONSABLE}, permite a los negocios crear una carta digital con código QR y recibir pedidos por WhatsApp. Al crear una cuenta o usar el servicio aceptas estos términos y la Política de privacidad.`,
     ],
   },
   {
@@ -26,7 +26,7 @@ const SECTIONS: Section[] = [
     title: '3. Planes, prueba y precios',
     items: [
       'Los planes, sus límites y sus precios vigentes se muestran en la sección "Mi plan". Los precios pueden cambiar; el cambio aplica a los pagos que se hagan después de publicarse.',
-      'Al crear tu restaurante puedes tener un período de prueba, cuya duración se indica al registrarte.',
+      'Al crear tu negocio puedes tener un período de prueba, cuya duración se indica al registrarte.',
       'La carta se publica solo mientras tu plan o prueba estén vigentes.',
     ],
   },
@@ -64,15 +64,15 @@ const SECTIONS: Section[] = [
     title: '8. Uso aceptable',
     items: [
       'No uses el servicio para actividades ilegales, para publicar contenido que no te pertenezca o que infrinja derechos de terceros, ni para engañar a tus clientes.',
-      'No intentes acceder a datos de otros restaurantes, saturar el servicio ni evadir sus límites.',
+      'No intentes acceder a datos de otros Negocios, saturar el servicio ni evadir sus límites.',
       'Podemos suspender o cerrar cuentas que incumplan estos términos.',
     ],
   },
   {
     title: '9. Tus clientes y sus datos',
     text: [
-      'Cuando un cliente hace un pedido, sus datos se envían a tu restaurante. Tú decides cómo atender ese pedido y eres responsable de usar esos datos solo para ello y de informar a tus clientes como corresponda. TuCartaPe los almacena para prestarte el servicio, como explica la Política de privacidad.',
-      'Tu restaurante es responsable de los precios, productos, imágenes y datos que publica, y de la entrega y la calidad de lo que vende. TuCartaPe no participa en la venta entre tú y tu cliente.',
+      'Cuando un cliente hace un pedido, sus datos se envían a tu negocio. Tú decides cómo atender ese pedido y eres responsable de usar esos datos solo para ello y de informar a tus clientes como corresponda. TuCartaPe los almacena para prestarte el servicio, como explica la Política de privacidad.',
+      'Tu Negocio es responsable de los precios, productos, imágenes y datos que publica, y de la entrega y la calidad de lo que vende. TuCartaPe no participa en la venta entre tú y tu cliente.',
     ],
   },
   {

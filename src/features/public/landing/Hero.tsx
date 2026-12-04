@@ -1,150 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { I, Reveal } from './shared'
 
-type CarouselSlide =
-  | { id: string; label: string; type: 'image'; src: string; alt: string }
-  | { id: string; label: string; type: 'video'; src: string; poster?: string; alt: string }
+interface CarouselImageSlide {
+  id: string
+  label: string
+  src: string
+  alt: string
+}
 
-// ✏️ Diapositivas del celular. Las imágenes y el video van en la carpeta public/landing/
-// - Imagen: '/landing/mi-imagen.png'
-// - Video:  '/landing/demo-video.mp4'  (mejor vertical 9:16, 720x1280, menos de 10 MB)
-// Si el video no existe o no carga, esa diapositiva se omite sola (no se ve negra).
-const CAROUSEL_SLIDES: CarouselSlide[] = [
-  { id: 'slide-1', label: 'Vista 1', type: 'image', src: '/landing/carta-6.png', alt: 'Vista previa de carta digital 1' },
-  { id: 'slide-2', label: 'Vista 2', type: 'image', src: '/landing/carta-8.png', alt: 'Vista previa de carta digital 2' },
-  {
-    id: 'slide-3',
-    label: 'Video: cómo funciona',
-    type: 'video',
-    src: '/landing/demo-video.mp4',
-    poster: '/landing/carta-4.png',
-    alt: 'Video que muestra cómo funciona TuCartaPe',
-  },
+// ✏️ Imágenes del celular. Colócalas en la carpeta public/landing/
+// Cada diapositiva debe tener un "id" único.
+const CAROUSEL_SLIDES: CarouselImageSlide[] = [
+  { id: 'slide-1', label: 'Vista 1', src: '/landing/carta-6.png', alt: 'Vista previa de carta digital 1' },
+  { id: 'slide-2', label: 'Vista 2', src: '/landing/carta-8.png', alt: 'Vista previa de carta digital 2' },
+  { id: 'slide-3', label: 'Vista 3', src: '/landing/carta-13.png', alt: 'Vista previa de carta digital 3' },
+  { id: 'slide-4', label: 'Vista 4', src: '/landing/carta-15.png', alt: 'Vista previa de carta digital 4' },
+  { id: 'slide-5', label: 'Vista 5', src: '/landing/carta-14.png', alt: 'Vista previa de carta digital 5' },
+  { id: 'slide-6', label: 'Vista 6', src: '/landing/carta-18.png', alt: 'Vista previa de carta digital 6' },
 ]
 
 const IMAGE_SECONDS = 4500
 
-function PlayIcon({ className = 'h-5 w-5' }: { className?: string }) {
+function PlaySmallIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
       <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.2-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
     </svg>
-  )
-}
-
-function PauseIcon({ className = 'h-5 w-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <rect x="6" y="5" width="4.5" height="14" rx="1.2" />
-      <rect x="13.5" y="5" width="4.5" height="14" rx="1.2" />
-    </svg>
-  )
-}
-
-function SoundIcon({ on, className = 'h-5 w-5' }: { on: boolean; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" />
-      {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 6 6 M22 9l-6 6" />}
-    </svg>
-  )
-}
-
-/** Diapositiva de video: solo se reproduce cuando es la visible, con play/pausa y sonido. */
-function VideoSlide({
-  slide,
-  active,
-  onEnded,
-  onFailed,
-}: {
-  slide: Extract<CarouselSlide, { type: 'video' }>
-  active: boolean
-  onEnded: () => void
-  onFailed: () => void
-}) {
-  const ref = useRef<HTMLVideoElement>(null)
-  const [muted, setMuted] = useState(true)
-  const [playing, setPlaying] = useState(false)
-
-  // Se reproduce al entrar y se reinicia al salir
-  useEffect(() => {
-    const v = ref.current
-    if (!v) return
-    if (active) {
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      if (!reduce) v.play().catch(() => {})
-    } else {
-      v.pause()
-      v.currentTime = 0
-      setMuted(true)
-    }
-  }, [active])
-
-  // React no actualiza bien el atributo "muted": se fija por referencia
-  useEffect(() => {
-    if (ref.current) ref.current.muted = muted
-  }, [muted])
-
-  const toggle = useCallback(() => {
-    const v = ref.current
-    if (!v) return
-    if (v.paused) v.play().catch(() => {})
-    else v.pause()
-  }, [])
-
-  return (
-    <>
-      <video
-        ref={ref}
-        src={slide.src}
-        poster={slide.poster}
-        muted
-        playsInline
-        preload="metadata"
-        aria-label={slide.alt}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={onEnded}
-        onError={onFailed}
-        onClick={toggle}
-        className="h-full w-full cursor-pointer object-cover"
-      />
-
-      {active && (
-        <div className="absolute inset-x-0 bottom-7 z-20 flex items-center justify-between px-3">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? 'Pausar video' : 'Reproducir video'}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75 active:scale-90"
-          >
-            {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? 'Activar sonido' : 'Silenciar'}
-            className="flex h-10 items-center gap-1.5 rounded-full bg-black/55 px-3 text-xs font-semibold text-white backdrop-blur transition hover:bg-black/75 active:scale-95"
-          >
-            <SoundIcon on={!muted} className="h-4 w-4" />
-            {muted ? 'Activar sonido' : 'Con sonido'}
-          </button>
-        </div>
-      )}
-
-      {/* Botón grande de play cuando está en pausa */}
-      {active && !playing && (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label="Reproducir video"
-          className="absolute left-1/2 top-1/2 z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-white shadow-xl shadow-accent/40 transition hover:scale-105 active:scale-95"
-        >
-          <PlayIcon className="ml-0.5 h-7 w-7" />
-        </button>
-      )}
-    </>
   )
 }
 
@@ -154,17 +36,19 @@ export function Hero({ trial }: { trial: number }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
 
-  const activeSlide = Math.min(index, slides.length - 1)
-  const current = slides[activeSlide]
+  const activeSlide = Math.min(index, Math.max(slides.length - 1, 0))
 
-  const next = useCallback(() => setIndex((i) => (i + 1) % Math.max(slides.length, 1)), [slides.length])
+  const next = useCallback(() => {
+    setIndex((i) => (i + 1) % Math.max(slides.length, 1))
+  }, [slides.length])
 
-  // Las imágenes rotan solas; el video avanza cuando termina (no se corta a la mitad)
   useEffect(() => {
-    if (paused || slides.length <= 1 || !current || current.type !== 'image') return
+    if (paused || slides.length <= 1) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) return
     const t = setTimeout(next, IMAGE_SECONDS)
     return () => clearTimeout(t)
-  }, [paused, slides.length, current, next])
+  }, [paused, slides.length, activeSlide, next])
 
   return (
     <section id="top" className="relative overflow-x-clip bg-gradient-to-b from-cream to-orange-50/60">
@@ -180,7 +64,7 @@ export function Hero({ trial }: { trial: number }) {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
               </span>
-              Tu restaurante, más digital que nunca
+              Tu Negocio, más digital que nunca
             </span>
           </Reveal>
 
@@ -192,7 +76,7 @@ export function Hero({ trial }: { trial: number }) {
 
           <Reveal delay={200}>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-gray-600">
-              Digitaliza tu carta, muestra tus platos y permite que tus clientes realicen pedidos desde su celular. Sin
+              Digitaliza tu carta, muestra tus productos y permite que tus clientes realicen pedidos desde su celular. Sin
               complicaciones y sin comisiones por venta.
             </p>
           </Reveal>
@@ -210,7 +94,7 @@ export function Hero({ trial }: { trial: number }) {
                 className="group flex w-full items-center justify-center gap-2.5 rounded-full border border-gray-300 bg-white px-7 py-4 text-center text-lg font-semibold text-gray-900 transition hover:border-gray-400 hover:bg-gray-50 sm:w-auto"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/10 text-accent transition group-hover:bg-accent group-hover:text-white">
-                  <PlayIcon className="ml-0.5 h-3.5 w-3.5" />
+                  <PlaySmallIcon className="ml-0.5 h-3.5 w-3.5" />
                 </span>
                 Ver cómo funciona
               </a>
@@ -258,7 +142,7 @@ export function Hero({ trial }: { trial: number }) {
                   <span className="h-2 w-2 rounded-full bg-gray-800 ring-1 ring-gray-700" />
                 </div>
 
-                {/* Pantalla: imágenes y video */}
+                {/* Pantalla: carrusel de imágenes */}
                 <div className="relative h-full w-full overflow-hidden rounded-[2.2rem] bg-black">
                   <div
                     className="flex h-full w-full transition-transform duration-700 ease-out"
@@ -266,16 +150,13 @@ export function Hero({ trial }: { trial: number }) {
                   >
                     {slides.map((slide, i) => (
                       <div key={slide.id} className="relative h-full w-full shrink-0 select-none">
-                        {slide.type === 'video' ? (
-                          <VideoSlide
-                            slide={slide}
-                            active={i === activeSlide}
-                            onEnded={next}
-                            onFailed={() => setFailed((f) => (f.includes(slide.id) ? f : [...f, slide.id]))}
-                          />
-                        ) : (
-                          <img src={slide.src} alt={slide.alt} className="h-full w-full object-cover" />
-                        )}
+                        <img
+                          src={slide.src}
+                          alt={slide.alt}
+                          loading={i === 0 ? 'eager' : 'lazy'}
+                          onError={() => setFailed((f) => (f.includes(slide.id) ? f : [...f, slide.id]))}
+                          className="h-full w-full object-cover"
+                        />
                       </div>
                     ))}
                   </div>
@@ -290,7 +171,7 @@ export function Hero({ trial }: { trial: number }) {
 
             {/* Indicadores */}
             {slides.length > 1 && (
-              <div className="mt-5 flex items-center justify-center gap-2">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
                 {slides.map((slide, idx) => (
                   <button
                     key={slide.id}

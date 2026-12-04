@@ -23,7 +23,7 @@ export function AiImport() {
                 <I n="sparkle" className="h-4 w-4" /> Novedad · Inteligencia artificial
               </p>
               <h2 className="mt-3 max-w-2xl font-display text-3xl font-bold leading-tight tracking-tight sm:text-[2.6rem]">
-                Tu carta en PDF. Tu menú digital en segundos.
+                Tu carta en PDF. Tus productos de manera digital en segundos.
               </h2>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-gray-300">
                 Sube una fotografía o PDF de tu carta y nuestra inteligencia artificial identifica categorías, productos y precios.

@@ -45,7 +45,7 @@ export default function OnboardingPage() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (name.trim().length < 2) return setError('Escribe el nombre de tu restaurante.')
+    if (name.trim().length < 2) return setError('Escribe el nombre de tu negocio.')
     if (!isSlug(slug)) return setError('La dirección solo admite minúsculas, números y guiones (3 a 40 caracteres).')
     if (!whatsapp.trim() || !isPhone(whatsapp)) return setError('Ingresa el WhatsApp donde recibirás los pedidos.')
     if (!planId) return setError('Elige un plan.')
@@ -74,12 +74,12 @@ export default function OnboardingPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
       <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
-          <h1 className="text-2xl font-bold">Crea tu restaurante</h1>
+          <h1 className="text-2xl font-bold">Crea tu negocio</h1>
           <p className="mt-1 text-sm text-slate-500">
             {trial > 0 ? `Empiezas con ${trial} días gratis.` : 'Último paso para empezar.'}
           </p>
         </div>
-        <Field label="Nombre del restaurante">
+        <Field label="Nombre del negocio">
           <Input
             value={name}
             maxLength={120}

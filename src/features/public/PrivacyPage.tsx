@@ -13,17 +13,17 @@ const SECTIONS: Section[] = [
     title: '1. Quién es el responsable',
     text: [
       `TuCartaPe es un servicio de cartas digitales con código QR y pedidos por WhatsApp, a cargo de ${RESPONSABLE}, en ${CIUDAD}. Contacto: ${CORREO}.`,
-      'Los datos que un cliente envía al hacer un pedido se usan para que el restaurante elegido lo atienda. TuCartaPe los almacena y procesa para prestar ese servicio al restaurante.',
+      'Los datos que un cliente envía al hacer un pedido se usan para que el negocio elegido lo atienda. TuCartaPe los almacena y procesa para prestar ese servicio al negocio.',
     ],
   },
   {
     title: '2. Qué datos tratamos',
     items: [
-      'Dueños y personal de restaurantes: nombre, correo, datos de acceso (la contraseña se guarda cifrada) y datos de su cuenta de Google si inician sesión con ella.',
-      'Restaurantes: nombre, dirección, teléfono, WhatsApp, horarios, redes sociales, ubicación, carta, precios e imágenes.',
+      'Dueños y personal del negocio: nombre, correo, datos de acceso (la contraseña se guarda cifrada) y datos de su cuenta de Google si inician sesión con ella.',
+      'Negocios: nombre, dirección, teléfono, WhatsApp, horarios, redes sociales, ubicación, carta, precios e imágenes.',
       'Pagos del servicio: plan, montos, notas y la imagen del comprobante que se sube.',
       'Clientes que hacen un pedido: nombre, celular, dirección, referencia, ubicación GPS (cuando se pide delivery), productos, forma de pago y notas.',
-      'Uso de las cartas: registro de visitas a la carta, categorías, productos y sucursales para las estadísticas del restaurante.',
+      'Uso de las cartas: registro de visitas a la carta, categorías, productos y sucursales para las estadísticas del negocio.',
     ],
   },
   {
@@ -32,7 +32,7 @@ const SECTIONS: Section[] = [
       'Crear y proteger las cuentas, incluidos los códigos de verificación enviados por correo.',
       'Mostrar la carta digital y registrar y entregar los pedidos.',
       'Revisar pagos y administrar los planes.',
-      'Mostrar estadísticas al restaurante, prevenir abusos y atender consultas.',
+      'Mostrar estadísticas al negocio, prevenir abusos y atender consultas.',
     ],
   },
   {
@@ -44,25 +44,25 @@ const SECTIONS: Section[] = [
   {
     title: '5. Con quién se comparten',
     text: [
-      'No vendemos datos personales. Se comparten con el restaurante al que se hace el pedido y con los proveedores necesarios para que el servicio funcione, que pueden procesarlos fuera del Perú:',
+      'No vendemos datos personales. Se comparten con el negocio al que se hace el pedido y con los proveedores necesarios para que el servicio funcione, que pueden procesarlos fuera del Perú:',
     ],
     items: [
       'Supabase: base de datos, inicio de sesión y almacenamiento de archivos.',
       'Google: inicio de sesión con Google, enlaces de Google Maps e importación de cartas con Google Gemini.',
-      'WhatsApp (Meta): el pedido se envía al restaurante cuando el cliente manda el mensaje.',
+      'WhatsApp (Meta): el pedido se envía al negocio cuando el cliente manda el mensaje.',
     ],
   },
   {
     title: '6. Importación de cartas con inteligencia artificial',
     text: [
-      'Cuando un restaurante usa la importación con IA, las imágenes o documentos que sube se envían a Google Gemini para leer los productos y precios. Google trata ese contenido según sus propias condiciones; en las modalidades gratuitas de su servicio puede usarlo para mejorar sus productos y puede ser revisado por personas.',
+      'Cuando un negocio usa la importación con IA, las imágenes o documentos que sube se envían a Google Gemini para leer los productos y precios. Google trata ese contenido según sus propias condiciones; en las modalidades gratuitas de su servicio puede usarlo para mejorar sus productos y puede ser revisado por personas.',
       'Por eso, sube únicamente tu carta y no incluyas documentos de identidad, datos de clientes ni otra información personal o confidencial.',
     ],
   },
   {
     title: '7. Enlace del ticket del pedido',
     text: [
-      'Cada pedido tiene un enlace que muestra sus datos sin iniciar sesión, para que el restaurante pueda abrirlo desde WhatsApp. El enlace deja de mostrar el ticket a los 7 días. Mientras esté disponible, cualquier persona que lo tenga puede verlo, así que no debe compartirse.',
+      'Cada pedido tiene un enlace que muestra sus datos sin iniciar sesión, para que el negocio pueda abrirlo desde WhatsApp. El enlace deja de mostrar el ticket a los 7 días. Mientras esté disponible, cualquier persona que lo tenga puede verlo, así que no debe compartirse.',
     ],
   },
   {
