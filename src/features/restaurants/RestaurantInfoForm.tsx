@@ -81,7 +81,7 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
   return (
     <form onSubmit={save} className="space-y-5">
       <Card className="space-y-4">
-        <h2 className="font-semibold">Datos del restaurante</h2>
+        <h2 className="font-semibold">Datos del Negocio</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nombre comercial"><Input value={f.name} onChange={set('name')} disabled={disabled} maxLength={120} /></Field>
           <Field label="Moneda" hint="Ej.: S/, $, €"><Input value={f.currency} onChange={set('currency')} disabled={disabled} maxLength={5} /></Field>

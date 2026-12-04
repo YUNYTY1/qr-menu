@@ -119,7 +119,7 @@ export default function BranchesManager() {
       {loading && <PageLoader />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       <div className="space-y-2.5">
-        {/* Local principal: sus datos se editan en "Datos del restaurante", arriba */}
+        {/* Local principal: sus datos se editan en "Datos del negocio", arriba */}
         {!noExtraBranches && (
           <div className={`${ROW} border-orange-300 bg-orange-50/60 [.panel-dark_&]:border-orange-500/40 [.panel-dark_&]:bg-orange-500/5`}>
             <Thumb src={restaurant.logo_url} alt={restaurant.name} fallback={restaurant.name} />
@@ -136,7 +136,7 @@ export default function BranchesManager() {
               label="Editar local principal"
               onClick={() => {
                 window.scrollTo({ top: 0, behavior: 'smooth' })
-                toast('Edita los datos de tu local principal en “Datos del restaurante”.')
+                toast('Edita los datos de tu local principal en “Datos del Negocio”.')
               }}
             >
               <Icon name="edit" />
