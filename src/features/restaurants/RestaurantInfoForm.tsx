@@ -92,11 +92,11 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
           </Field>
         )}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Tipo de comida (opcional)" hint="Ej.: Comida colombiana"><Input value={f.cuisine} onChange={set('cuisine')} disabled={disabled} maxLength={60} /></Field>
-          <Field label="Ciudad (opcional)" hint="Ej.: Ibagué"><Input value={f.city} onChange={set('city')} disabled={disabled} maxLength={60} /></Field>
-          <Field label="Tiempo de entrega (opcional)" hint="Ej.: 35-40 min"><Input value={f.delivery_time} onChange={set('delivery_time')} disabled={disabled} maxLength={20} /></Field>
+          <Field label="Tipo de Producto (opcional)" hint="Ej.: Comida colombiana, tienda de ropa"><Input value={f.cuisine} onChange={set('cuisine')} disabled={disabled} maxLength={60} /></Field>
+          <Field label="Ciudad (opcional)" hint="Ej.: Lima"><Input value={f.city} onChange={set('city')} disabled={disabled} maxLength={60} /></Field>
+          <Field label="Tiempo de entrega (opcional)" hint="Ej.: 35-40 min, 48 horas"><Input value={f.delivery_time} onChange={set('delivery_time')} disabled={disabled} maxLength={20} /></Field>
         </div>
-        <Field label="Descripción corta" hint="Se muestra en la tarjeta de tu menú."><Textarea value={f.description} onChange={set('description')} disabled={disabled} maxLength={500} /></Field>
+        <Field label="Descripción corta" hint="Se muestra en la tarjeta de tu Carta."><Textarea value={f.description} onChange={set('description')} disabled={disabled} maxLength={500} /></Field>
         <Field label="Dirección"><Input value={f.address} onChange={set('address')} disabled={disabled} /></Field>
         <Field label="Ubicación en el mapa (opcional)" hint="Pega el enlace de Google Maps (botón Compartir) o las coordenadas, ej.: -12.0464, -77.0428. Si lo dejas vacío, el mapa se busca por la dirección.">
           <Input value={f.map_location} onChange={set('map_location')} disabled={disabled} maxLength={300} placeholder="https://maps.app.goo.gl/… o -12.0464, -77.0428" />
@@ -116,7 +116,7 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold">Horarios</h2>
-            <p className="text-xs text-slate-500">Con tus horarios, el menú muestra si estás Abierto o Cerrado, y los pedidos se bloquean fuera de horario.</p>
+            <p className="text-xs text-slate-500">Con tus horarios, la Carta muestra si estás Abierto o Cerrado, y los pedidos se bloquean fuera de horario.</p>
           </div>
           <Button size="sm" variant="secondary" disabled={disabled || schedule.length >= 8} onClick={() => setSchedule([...schedule, { ...NEW_SLOT }])}>Agregar horario</Button>
         </div>
