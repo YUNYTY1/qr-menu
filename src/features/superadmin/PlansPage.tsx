@@ -58,6 +58,7 @@ export default function PlansPage() {
               <li>{p.limits.promotions ? '✓' : '✗'} Promociones</li>
               <li>{p.limits.stats ? '✓' : '✗'} Estadísticas</li>
               <li>{p.limits.branch_stats ? '✓' : '✗'} Estadísticas por sucursal</li>
+              <li>{p.limits.branch_stats ? '✓' : '✗'} Pedidos Ilimitados</li>
             </ul>
             <Button className="mt-4" variant="secondary" onClick={() => { setErr(null); setForm({ id: p.id, code: p.code, name: p.name, price: String(p.price), setup_fee: String(p.setup_fee), is_active: p.is_active, limits: { ...blankLimits, ...p.limits } }) }}>Editar</Button>
           </Card>

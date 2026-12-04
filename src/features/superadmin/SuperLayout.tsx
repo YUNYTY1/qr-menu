@@ -9,6 +9,7 @@ const nav: NavItem[] = [
   { to: '/superadmin/restaurants', label: 'Restaurantes', icon: 'store' },
   { to: '/superadmin/plans', label: 'Planes', icon: 'plans' },
   { to: '/superadmin/payments', label: 'Pagos', icon: 'check' },
+  { to: '/superadmin/suggestions', label: 'Sugerencias', icon: 'check' },
 ]
 
 export default function SuperLayout() {

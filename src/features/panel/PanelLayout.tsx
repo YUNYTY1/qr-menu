@@ -10,6 +10,7 @@ import AdminShell, { type NavItem, type NavigationIntent } from '@/components/ui
 import { Badge, ErrorBox, PageLoader } from '@/components/ui/Feedback'
 import { Select } from '@/components/ui/Form'
 import { useAuth } from '@/features/auth/AuthContext'
+
 import {
   FULL_LIMITS,
   RestaurantContext,
@@ -19,6 +20,7 @@ import {
 } from './RestaurantContext'
 import PlanBanner from './PlanBanner'
 import SupportButton from './SupportButton'
+import SuggestionPrompt from './SuggestionPrompt'
 import ChooseProductsGate from './ChooseProductsGate'
 import NotificationsBell from './NotificationsBell'
 
@@ -218,6 +220,7 @@ export default function PanelLayout() {
             </div>
           )}
           <PlanBanner />
+          <SuggestionPrompt />
           {ctx.overProductLimit && !onPlanPage ? <ChooseProductsGate /> : <Outlet />}
         </RestaurantContext.Provider>
       )}

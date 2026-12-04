@@ -13,6 +13,7 @@ import DashboardPage from '@/features/superadmin/DashboardPage'
 import RestaurantsPage from '@/features/superadmin/RestaurantsPage'
 import RestaurantDetailPage from '@/features/superadmin/RestaurantDetailPage'
 import PlansPage from '@/features/superadmin/PlansPage'
+import SuggestionsPage from '@/features/superadmin/SuggestionsPage'
 import PanelLayout from '@/features/panel/PanelLayout'
 import CategoriesPage from '@/features/panel/CategoriesPage'
 import ProductsPage from '@/features/panel/ProductsPage'
@@ -70,6 +71,7 @@ export default function App() {
 
             <Route path="/superadmin" element={<RequireSuperadmin><SuperLayout /></RequireSuperadmin>}>
               <Route path="payments" element={<PaymentsPage />} />
+              <Route path="suggestions" element={<SuggestionsPage />} />
               <Route index element={<DashboardPage />} />
               <Route path="restaurants" element={<RestaurantsPage />} />
               <Route path="restaurants/:id" element={<RestaurantDetailPage />} />
