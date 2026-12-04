@@ -78,7 +78,7 @@ export default function CategoriesPage() {
 
   return (
     <div>
-      <PageHeader title="Categorías" subtitle="Organiza tu carta. El orden aquí es el orden del menú."
+      <PageHeader title="Categorías" subtitle="Organiza tu carta. El orden aquí es el orden de la carta."
         actions={<Button disabled={!canWrite} onClick={() => { setErr(null); setForm({ name: '', image_url: null, is_visible: true }) }}><Icon name="plus" className="h-4 w-4" /> Nueva categoría</Button>} />
       <SectionGuide section="categories" restaurantId={restaurant.id} />
       {loading && <PageLoader />}
