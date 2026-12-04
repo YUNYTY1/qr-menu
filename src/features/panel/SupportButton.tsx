@@ -34,7 +34,7 @@ export default function SupportButton({ restaurantName }: { restaurantName?: str
 
   const section = SECTIONS[pathname.split('/').filter(Boolean).pop() ?? '']
   const message = [
-    'Hola, necesito ayuda con mi carta en Underty Menu.',
+    'Hola, necesito ayuda con mi carta en TuCartaPe.',
     restaurantName ? `Restaurante: ${restaurantName}` : null,
     section ? `Estoy en: ${section}` : null,
   ].filter(Boolean).join('\n')
