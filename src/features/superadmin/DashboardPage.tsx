@@ -18,7 +18,7 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <PageHeader title="Dashboard" subtitle="Resumen de la plataforma Underty Menu." />
+      <PageHeader title="Dashboard" subtitle="Resumen de la plataforma TuCartaPe." />
       {loading && <PageLoader />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && (

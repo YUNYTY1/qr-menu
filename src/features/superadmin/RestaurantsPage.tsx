@@ -49,7 +49,7 @@ export default function RestaurantsPage() {
 
   return (
     <div>
-      <PageHeader title="Restaurantes" subtitle="Clientes de Underty Menu."
+      <PageHeader title="Restaurantes" subtitle="Clientes de TuCartaPe."
         actions={<Button onClick={() => { setErr(null); setF({ name: '', slug: '', plan: data?.plans[0]?.id ?? '', whatsapp: '', phone: '', address: '' }); setSlugTouched(false); setOpen(true) }}><Icon name="plus" className="h-4 w-4" /> Nuevo restaurante</Button>} />
       <div className="mb-4 max-w-sm"><Input placeholder="Buscar por nombre o dirección…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {loading && <PageLoader />}

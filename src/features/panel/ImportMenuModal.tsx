@@ -129,7 +129,7 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
   }
 
   return (
-    <Modal open onClose={onClose} title="Importar carta con IA" size="lg"
+    <Modal open onClose={onClose} title="Importar productos con IA" size="lg"
       footer={step === 'review' ? (
         <>
           <Button variant="secondary" onClick={() => { setStep('pick'); setErr(null) }}>Volver</Button>
@@ -144,11 +144,11 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
 
       {step === 'pick' && (
         <>
-          <p className="text-sm text-slate-600 [.panel-dark_&]:text-slate-300">Sube una foto o PDF de tu carta (hasta 4 archivos). La IA lee las categorías, productos y precios, y tú revisas todo antes de guardar.</p>
+          <p className="text-sm text-slate-600 [.panel-dark_&]:text-slate-300">Sube una foto o PDF de tu carta o catálogo (hasta 4 archivos). Sirve para cualquier tipo de producto: platos, perfumes, ropa, accesorios, etc. La IA lee las categorías, productos y precios, y tú revisas todo antes de guardar.</p>
           <input ref={inputRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => pick(e.target.files)} />
           <button onClick={() => inputRef.current?.click()} disabled={files.length >= 4}
             className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-8 text-sm text-slate-500 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50 [.panel-dark_&]:border-slate-600 [.panel-dark_&]:text-slate-300 [.panel-dark_&]:hover:border-orange-400 [.panel-dark_&]:hover:text-orange-400">
-            <span className="font-semibold">Elegir fotos o PDF de la carta</span>
+            <span className="font-semibold">Elegir fotos o PDF de la carta o catálogo</span>
             <span className="text-xs">JPG, PNG, WEBP o PDF (máx. 5 MB por PDF)</span>
           </button>
           {files.length > 0 && (
@@ -168,7 +168,7 @@ export default function ImportMenuModal({ restaurantId, currency, existing, slot
       {step === 'loading' && (
         <div className="flex flex-col items-center gap-3 py-12 text-slate-500 [.panel-dark_&]:text-slate-300">
           <Spinner className="h-8 w-8" />
-          <p className="text-sm">La IA está leyendo tu carta… puede tardar unos segundos.</p>
+          <p className="text-sm">La IA está leyendo tu carta o catálogo… puede tardar unos segundos.</p>
         </div>
       )}
 
