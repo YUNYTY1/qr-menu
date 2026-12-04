@@ -25,7 +25,7 @@ export default function StatsPage() {
   const { restaurant, limits } = useRestaurant()
   return (
     <div>
-      <PageHeader title="Estadísticas" subtitle="Pedidos y visitas a tu menú digital." />
+      <PageHeader title="Estadísticas" subtitle="Pedidos y visitas a tu carta digital." />
       <SectionGuide section="stats" restaurantId={restaurant.id} />
       <PlanGate allowed={limits.stats} feature="Las estadísticas"><Inner rid={restaurant.id} /></PlanGate>
     </div>
@@ -85,13 +85,13 @@ function Inner({ rid }: { rid: string }) {
       )}
 
       {/* Visitas */}
-      <h2 className="mb-3 text-lg font-bold">Visitas al menú</h2>
+      <h2 className="mb-3 text-lg font-bold">Visitas a la carta</h2>
       {loading && <PageLoader />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard label="Visitas al menú" value={data.total} hint={`Últimos ${data.days} días`} />
+            <StatCard label="Visitas a la carta" value={data.total} hint={`Últimos ${data.days} días`} />
             <StatCard label="Promedio diario" value={(data.total / data.days).toFixed(1)} />
             <StatCard label="Mejor día" value={Math.max(0, ...data.by_day.map((d) => d.visits))} />
           </div>

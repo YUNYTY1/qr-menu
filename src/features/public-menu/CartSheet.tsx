@@ -388,7 +388,7 @@ export function CartSheet({
                 onChange={(e) => setNotes(e.target.value)}
                 rows={2}
                 maxLength={300}
-                placeholder="Ej.: con ají, sin ensalada, timbre malogrado"
+                placeholder="Ej.: "
                 className={FIELD}
               />
             </label>

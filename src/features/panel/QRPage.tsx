@@ -48,7 +48,7 @@ export default function QRPage() {
           <Button variant="secondary" loading={busy} onClick={poster}><Icon name="download" className="h-4 w-4" /> Cartel imprimible (A4)</Button>
           <Button variant="ghost" onClick={() => generate().then(() => toast('QR regenerado'))}>Regenerar</Button>
         </div>
-        <p className="text-xs text-slate-500">El QR se genera desde la dirección pública. Si Grupo Underty cambia esa dirección, vuelve a descargarlo.</p>
+        <p className="text-xs text-slate-500">El QR se genera desde la dirección pública. De haber algun cambio, vuelve a descargarlo.</p>
       </Card>
     </div>
   )

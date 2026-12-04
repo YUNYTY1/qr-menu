@@ -13,7 +13,7 @@ const SECTIONS: Record<string, string> = {
   theme: 'Apariencia',
   qr: 'Código QR',
   stats: 'Estadísticas',
-  info: 'Mi restaurante',
+  info: 'Mi Negocio',
   plan: 'Mi plan',
 }
 

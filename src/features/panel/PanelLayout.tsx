@@ -130,7 +130,7 @@ export default function PanelLayout() {
     { to: `${base}/qr`, label: 'Código QR', icon: 'qr' },
     { to: `${base}/orders`, label: 'Pedidos', icon: 'cart' },
     { to: `${base}/stats`, label: 'Estadísticas', icon: 'stats' },
-    { to: `${base}/info`, label: 'Mi restaurante', icon: 'store' },
+    { to: `${base}/info`, label: 'Mi Negocio', icon: 'store' },
     { to: `${base}/plan`, label: 'Mi plan', icon: 'plans' },
   ]
 

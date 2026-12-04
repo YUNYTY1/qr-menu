@@ -243,8 +243,8 @@ function Editor({ data, canWrite, advanced, onSaved }: {
       <PageHeader
         title="Apariencia"
         subtitle={isDirty
-          ? 'Tienes cambios sin guardar. Baja hasta Fondo del menú para guardarlos.'
-          : 'Personaliza tu menú. La vista previa se actualiza al instante; nada se publica hasta que guardes.'}
+          ? 'Tienes cambios sin guardar. Baja hasta Fondo de la Carta para guardarlos.'
+          : 'Personaliza tu Carta. La vista previa se actualiza al instante; nada se publica hasta que guardes.'}
         actions={
           isDirty ? (
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 [.panel-dark_&]:bg-amber-500/15 [.panel-dark_&]:text-amber-300">
@@ -331,7 +331,7 @@ function Editor({ data, canWrite, advanced, onSaved }: {
             </div>
 
             <div className="space-y-3 border-t border-slate-100 pt-4 [.panel-dark_&]:border-slate-800">
-              <h3 className="text-sm font-semibold text-slate-900 [.panel-dark_&]:text-white">Fondo del menú</h3>
+              <h3 className="text-sm font-semibold text-slate-900 [.panel-dark_&]:text-white">Fondo de la Carta</h3>
               <Field label="Tipo de fondo">
                 <Select value={theme.bg_mode} disabled={lock} onChange={(e) => set('bg_mode', e.target.value as Theme['bg_mode'])}>
                   {BG_MODES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
