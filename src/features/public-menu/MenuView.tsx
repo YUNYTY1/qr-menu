@@ -9,7 +9,7 @@ import { isOpenNow } from '@/lib/schedule'
 import { mapsUrlFor } from '@/lib/maps'
 import Icon from '@/components/ui/Icon'
 import { CartProvider, useCart } from './cart'
-import { CartSheet } from './CartSheet'
+import { CartSheet, PRINCIPAL_BRANCH_ID } from './CartSheet'
 import { InfoSheet, ProductSheet, PromotionSheet } from './MenuSheets'
 import { FAV, Ico, isProductAvailable, norm, SOCIALS, socialUrl } from './menuHelpers'
 import { ProductCard } from './ProductCard'
@@ -49,6 +49,25 @@ function Inner({ data, slug, preview }: Props) {
     return branches
   }, [branches, max_branches])
 
+  // El local principal (el del restaurante) es siempre la sucursal 1; las adicionales van después.
+  // Solo se arma la lista cuando existe al menos una sucursal adicional visible.
+  const allBranches = useMemo<Branch[]>(() => {
+    if (visibleBranches.length === 0) return []
+    const principal = {
+      id: PRINCIPAL_BRANCH_ID,
+      restaurant_id: r.id,
+      name: r.name,
+      address: r.address ?? null,
+      map_location: r.map_location ?? null,
+      phone: r.phone ?? null,
+      whatsapp: r.whatsapp ?? null,
+      image_url: r.logo_url ?? null,
+      is_active: true,
+      created_at: '',
+    } as unknown as Branch
+    return [principal, ...visibleBranches]
+  }, [r, visibleBranches])
+
   const cart = useCart()
   const [activeCat, setActiveCat] = useState<string | null>(null)
   const [selected, setSelected] = useState<Product | null>(null)
@@ -58,7 +77,7 @@ function Inner({ data, slug, preview }: Props) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [closedToast, setClosedToast] = useState(false)
   const [query, setQuery] = useState('')
-  const [branchId, setBranchId] = useState<string | null>(visibleBranches[0]?.id ?? null)
+  const [branchId, setBranchId] = useState<string | null>(allBranches[0]?.id ?? null)
   const favKey = `underty-fav-${slug}`
   const [favs, setFavs] = useState<string[]>(() => {
     if (preview) return []
@@ -99,7 +118,9 @@ function Inner({ data, slug, preview }: Props) {
   }, [closedToast])
 
   const cats = categories.filter((c) => products.some((p) => p.category_id === c.id))
-  const branch: Branch | undefined = visibleBranches.find((b) => b.id === branchId) ?? visibleBranches[0]
+  const branch: Branch | undefined = allBranches.find((b) => b.id === branchId) ?? allBranches[0]
+  // Id real en la base de datos: la principal no es una fila de "branches", así que no tiene id
+  const realBranchId = branch && branch.id !== PRINCIPAL_BRANCH_ID ? branch.id : undefined
   const contact = branch?.whatsapp || r.whatsapp
   const address = branch?.address || r.address
   const mapLocation = branch?.map_location || (branch?.address ? null : r.map_location)
@@ -121,7 +142,7 @@ function Inner({ data, slug, preview }: Props) {
   }
   function chooseBranch(id: string) {
     setBranchId(id)
-    if (!preview) track(slug, { branch: id })
+    if (!preview && id !== PRINCIPAL_BRANCH_ID) track(slug, { branch: id })
   }
   function openProduct(p: Product) {
     if (preview) return
@@ -261,23 +282,23 @@ function Inner({ data, slug, preview }: Props) {
           </div>
         )}
 
-        {visibleBranches.length > 1 && (
+        {allBranches.length > 1 && (
           <div className="mx-auto mt-5 max-w-4xl px-4">
-            <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] p-3 text-[var(--card-text)] shadow-xs">
-              <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--card-muted)]">
+            <div className="rounded-3xl border border-[var(--card-border)] bg-[var(--surface)] p-4 text-[var(--card-text)] shadow-sm">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--card-muted)]">
+                  <Icon name="location" className="h-4 w-4 text-[var(--primary)]" />
                   Elige tu sucursal
                 </span>
-                {branch && (
-                  <span className="truncate text-xs font-semibold text-[var(--primary)]">
-                    {branch.name}
-                  </span>
-                )}
+                <span className="rounded-full bg-[var(--secondary)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--card-muted)]">
+                  {allBranches.length} locales
+                </span>
               </div>
 
-              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                {visibleBranches.map((b) => {
+              <div role="group" aria-label="Sucursales" className="no-scrollbar -mx-2 flex gap-2.5 overflow-x-auto px-2 pb-1 pt-2">
+                {allBranches.map((b) => {
                   const selectedBranch = b.id === branch?.id
+                  const isMain = b.id === PRINCIPAL_BRANCH_ID
                   const thumb = b.image_url || r.logo_url
                   return (
                     <button
@@ -285,42 +306,58 @@ function Inner({ data, slug, preview }: Props) {
                       type="button"
                       onClick={() => chooseBranch(b.id)}
                       aria-pressed={selectedBranch}
-                      className={`flex shrink-0 items-center gap-2.5 rounded-xl border p-1.5 pr-3 text-left transition active:scale-[0.98] ${
+                      className={`relative flex min-w-[190px] max-w-[250px] shrink-0 items-center gap-3 rounded-2xl border-2 p-2.5 pr-4 text-left transition active:scale-[0.98] ${
                         selectedBranch
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
-                          : 'border-[var(--card-border)] bg-[var(--secondary)]/40 text-[var(--card-text)] hover:border-[var(--primary)]/50'
+                          ? 'border-[var(--primary)] bg-[var(--primary)]/10 shadow-sm'
+                          : 'border-[var(--card-border)] hover:border-[var(--primary)]/50'
                       }`}
                     >
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-bold ${
-                          selectedBranch
-                            ? 'bg-white/20 text-[var(--on-primary)]'
-                            : 'bg-[var(--secondary)] text-[var(--primary)]'
-                        }`}
-                      >
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--secondary)] text-sm font-bold text-[var(--primary)]">
                         {thumb ? (
                           <img src={thumb} alt={b.name} loading="lazy" className="h-full w-full object-cover" />
                         ) : (
                           b.name.charAt(0).toUpperCase()
                         )}
                       </span>
-                      <span className="whitespace-nowrap text-xs font-semibold">{b.name}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold">{b.name}</span>
+                        {isMain ? (
+                          <span className="mt-0.5 inline-block rounded-full bg-[var(--primary)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[var(--on-primary)]">
+                            Principal
+                          </span>
+                        ) : (
+                          <span className="mt-0.5 block truncate text-[11px] text-[var(--card-muted)]">{b.address || 'Sucursal'}</span>
+                        )}
+                      </span>
+                      {selectedBranch && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)] shadow">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3" aria-hidden="true">
+                            <path d="m5 12.5 4.5 4.5L19 7.5" />
+                          </svg>
+                        </span>
+                      )}
                     </button>
                   )
                 })}
               </div>
 
               {branch?.address && (
-                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--card-border)] pt-2 px-1 text-xs text-[var(--card-muted)]">
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[var(--secondary)]/50 px-3.5 py-2.5 text-xs">
+                  <span className="flex min-w-0 items-center gap-2 text-[var(--card-muted)]">
+                    <Icon name="location" className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                    <span className="min-w-0">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider">Estás viendo</span>
+                      <span className="block truncate text-sm font-semibold text-[var(--card-text)]">{branch.name} · {branch.address}</span>
+                    </span>
+                  </span>
                   <a
                     href={preview ? undefined : mapsUrlFor(branch.map_location || null, branch.address, r.city)}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex min-w-0 items-center gap-1.5 transition hover:text-[var(--primary)]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--primary)] px-3 py-1.5 text-[11px] font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--on-primary)]"
                   >
-                    <Icon name="location" className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
-                    <span className="truncate">{branch.address}</span>
-                    <Icon name="external" className="h-3 w-3 shrink-0 opacity-60" />
+                    Cómo llegar
+                    <Icon name="external" className="h-3 w-3" />
                   </a>
                 </div>
               )}
@@ -428,7 +465,7 @@ function Inner({ data, slug, preview }: Props) {
             </h2>
             <div className={gridCls}>
               {s.items.map((p, i) => {
-                const available = isProductAvailable(p, branch?.id)
+                const available = isProductAvailable(p, realBranchId)
                 return (
                   <ProductCard key={`${activeCat}-${p.id}`} p={p} available={available} theme={theme} cur={cur} preview={!!preview}
                     fav={favs.includes(p.id)} delay={i} onOpen={() => openProduct(p)}
@@ -461,12 +498,12 @@ function Inner({ data, slug, preview }: Props) {
       {selected && (
         <ProductSheet
           p={selected}
-          available={isProductAvailable(selected, branch?.id)}
+          available={isProductAvailable(selected, realBranchId)}
           closed={closed}
           cur={cur}
           onClose={() => setSelected(null)}
           onAdd={() => {
-            if (!closed && isProductAvailable(selected, branch?.id)) {
+            if (!closed && isProductAvailable(selected, realBranchId)) {
               cart.add(selected)
               setSelected(null)
             }
@@ -497,7 +534,7 @@ function Inner({ data, slug, preview }: Props) {
           restaurantId={r.id}
           restaurant={r.name}
           cur={cur}
-          branches={visibleBranches}
+          branches={allBranches}
           branchId={branch?.id ?? null}
           onBranch={chooseBranch}
           phone={contact}
