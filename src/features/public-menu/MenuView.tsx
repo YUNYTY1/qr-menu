@@ -172,6 +172,8 @@ function Inner({ data, slug, preview }: Props) {
   })()
 
   const roundBtn = 'relative flex h-10 w-10 items-center justify-center rounded-2xl bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/55 active:scale-90'
+  const adaptiveSearchBtn =
+    'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] text-[var(--card-text)] shadow-sm transition hover:border-[var(--primary)] active:scale-95'
   const bubble = rs('h-16 w-16', 'sm:h-[72px] sm:w-[72px]')
 
   return (
@@ -183,9 +185,6 @@ function Inner({ data, slug, preview }: Props) {
             {r.cover_url && <img src={r.cover_url} alt="" className="h-full w-full object-cover" />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/30" />
             <div className="absolute right-3 top-3 flex gap-2">
-              <button type="button" onClick={toggleSearch} aria-label="Buscar en la carta" aria-pressed={searchOpen} className={roundBtn}>
-                <Ico n="search" />
-              </button>
               <button type="button" onClick={() => { if (preview) return; if (closed) notifyClosed(); else setCartOpen(true) }} aria-label="Ver pedido" className={roundBtn}>
                 <Icon name="cart" />
                 {!preview && cart.count > 0 && (
@@ -364,19 +363,6 @@ function Inner({ data, slug, preview }: Props) {
             </div>
           </div>
         )}
-
-        {searchOpen && (
-          <div className="anim-pop-in mx-auto mt-5 max-w-4xl px-4">
-            <div className="relative">
-              <Ico n="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--card-muted)]" />
-              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plato o bebida…" aria-label="Buscar en la carta"
-                className="h-12 w-full rounded-full border border-[var(--border)] bg-[var(--surface)] pl-12 pr-12 text-sm text-[var(--card-text)] outline-none placeholder:text-[var(--card-muted)] focus:border-[var(--primary)]" />
-              <button type="button" onClick={toggleSearch} aria-label="Cerrar búsqueda" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--card-muted)] hover:text-[var(--card-text)]">
-                <Icon name="close" className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Promociones */}
@@ -428,10 +414,51 @@ function Inner({ data, slug, preview }: Props) {
         </section>
       )}
 
+      {/* Buscador más abajo (justo antes de categorías y carta) */}
+      <div className="mx-auto mt-5 max-w-4xl px-4">
+        {searchOpen ? (
+          <div className="anim-pop-in relative">
+            <Ico n="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--card-text)]/70" />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar plato o bebida…"
+              aria-label="Buscar en la carta"
+              className="h-12 w-full rounded-full border border-[var(--card-border)] bg-[var(--surface)] pl-12 pr-12 text-sm text-[var(--card-text)] shadow-sm outline-none placeholder:text-[var(--card-muted)] focus:border-[var(--primary)]"
+            />
+            <button
+              type="button"
+              onClick={toggleSearch}
+              aria-label="Cerrar búsqueda"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--card-text)]/75 hover:bg-[var(--secondary)] hover:text-[var(--card-text)]"
+            >
+              <Icon name="close" className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--card-border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--card-text)] shadow-sm">
+            <button
+              type="button"
+              onClick={toggleSearch}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              aria-label="Abrir buscador de la carta"
+            >
+              <span className={adaptiveSearchBtn}>
+                <Ico n="search" className="h-5 w-5" />
+              </span>
+              <span className="truncate text-sm text-[var(--card-muted)]">
+                Buscar un plato, maki o bebida…
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Categorías */}
       {!q && cats.length > 0 && (
-        <nav className="mx-auto mt-3 max-w-4xl" aria-label="Categorías">
-          <div className="no-scrollbar flex gap-3 overflow-x-auto px-5 py-5">
+        <nav className="mx-auto mt-2 max-w-4xl" aria-label="Categorías">
+          <div className="no-scrollbar flex gap-3 overflow-x-auto px-5 py-4">
             {[{ id: null as string | null, name: 'Todo', image_url: null as string | null }, ...cats, ...(favs.length > 0 && !preview ? [{ id: FAV, name: 'Favoritos', image_url: null as string | null }] : [])].map((c) => {
               const active = activeCat === c.id
               return (
@@ -502,9 +529,12 @@ function Inner({ data, slug, preview }: Props) {
           closed={closed}
           cur={cur}
           onClose={() => setSelected(null)}
-          onAdd={() => {
+          onAdd={(selectedOptions) => {
             if (!closed && isProductAvailable(selected, realBranchId)) {
-              cart.add(selected)
+              cart.add({
+                ...selected,
+                selectedOptions,
+              })
               setSelected(null)
             }
           }}

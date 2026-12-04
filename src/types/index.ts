@@ -96,6 +96,28 @@ export interface Category {
   is_visible: boolean
 }
 
+export type OptionSelectionMode = 'single' | 'multiple'
+
+export interface ProductOption {
+  id: string
+  restaurant_id: string
+  group_id: string
+  name: string
+  price_delta: number
+  is_available: boolean
+  sort_order: number
+}
+
+export interface ProductOptionGroup {
+  id: string
+  restaurant_id: string
+  product_id: string
+  name: string
+  selection_mode: OptionSelectionMode
+  sort_order: number
+  options?: ProductOption[]
+}
+
 export interface Product {
   id: string
   restaurant_id: string
@@ -108,6 +130,7 @@ export interface Product {
   is_published: boolean
   sort_order: number
   unavailable_branch_ids?: string[]
+  option_groups?: ProductOptionGroup[]
 }
 
 export type CardStyle = 'redondeada' | 'plana' | 'sombra' | 'suave' | 'elevada' | 'borde'

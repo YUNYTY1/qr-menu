@@ -5,7 +5,14 @@ import { errMsg } from '@/lib/errors'
 import { money } from '@/lib/format'
 import { parsePrice } from '@/lib/validators'
 import { useData } from '@/hooks/useData'
-import type { Branch, Category, Product } from '@/types'
+import type {
+  Branch,
+  Category,
+  OptionSelectionMode,
+  Product,
+  ProductOption,
+  ProductOptionGroup,
+} from '@/types'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Card, EmptyState, ErrorBox, PageHeader, PageLoader, Pill, useToast } from '@/components/ui/Feedback'
 import { Field, Input, Select, Textarea, Toggle } from '@/components/ui/Form'
@@ -17,6 +24,27 @@ import { useRestaurant } from './RestaurantContext'
 import { SectionGuide } from './SectionGuide'
 import { MenuSetupOffer } from './MenuSetupOffer'
 
+const MAX_OPTION_GROUPS = 5
+const MAX_OPTIONS_PER_GROUP = 20
+const MAX_OPTION_NAME_LEN = 80
+const MAX_PRICE_DELTA = 99999
+
+interface OptionDraft {
+  clientKey: string
+  id?: string
+  name: string
+  priceDelta: string
+  isAvailable: boolean
+}
+
+interface OptionGroupDraft {
+  clientKey: string
+  id?: string
+  name: string
+  selectionMode: OptionSelectionMode
+  options: OptionDraft[]
+}
+
 interface Form {
   id?: string
   name: string
@@ -27,6 +55,34 @@ interface Form {
   is_available: boolean
   is_published: boolean
   unavailable_branch_ids: string[]
+  optionGroups: OptionGroupDraft[]
+}
+
+let keySeq = 0
+function nextKey(prefix: string) {
+  keySeq += 1
+  return `${prefix}-${keySeq}`
+}
+
+function makeOptionDraft(opt?: Partial<ProductOption>): OptionDraft {
+  return {
+    clientKey: nextKey('opt'),
+    id: opt?.id,
+    name: opt?.name ?? '',
+    priceDelta: opt && Number(opt.price_delta) > 0 ? String(Number(opt.price_delta)) : '',
+    isAvailable: opt?.is_available ?? true,
+  }
+}
+
+function makeGroupDraft(grp?: ProductOptionGroup, options?: ProductOption[]): OptionGroupDraft {
+  const sourceOpts = options ?? grp?.options ?? []
+  return {
+    clientKey: nextKey('grp'),
+    id: grp?.id,
+    name: grp?.name ?? '',
+    selectionMode: grp?.selection_mode ?? 'single',
+    options: sourceOpts.length > 0 ? sourceOpts.map((o) => makeOptionDraft(o)) : [makeOptionDraft()],
+  }
 }
 
 /** Tres puntos (menú de más acciones) */
@@ -73,12 +129,38 @@ export default function ProductsPage() {
   const { restaurant, canWrite, limits } = useRestaurant()
   const toast = useToast()
   const { data, loading, error, reload, setData } = useData(async () => {
-    const [categories, products, branches] = await Promise.all([
+    const [categories, products, branches, optionGroups, options] = await Promise.all([
       unwrap<Category[]>(supabase.from('categories').select('*').eq('restaurant_id', restaurant.id).order('sort_order')),
       unwrap<Product[]>(supabase.from('products').select('*').eq('restaurant_id', restaurant.id).order('sort_order').order('created_at')),
       unwrap<Branch[]>(supabase.from('branches').select('*').eq('restaurant_id', restaurant.id).eq('is_active', true).order('name')),
+      unwrap<ProductOptionGroup[]>(
+        supabase.from('product_option_groups').select('*').eq('restaurant_id', restaurant.id).order('sort_order').order('created_at')
+      ),
+      unwrap<ProductOption[]>(
+        supabase.from('product_options').select('*').eq('restaurant_id', restaurant.id).order('sort_order').order('created_at')
+      ),
     ])
-    return { categories, products, branches }
+
+    const optsByGroup = new Map<string, ProductOption[]>()
+    for (const opt of options) {
+      const list = optsByGroup.get(opt.group_id) ?? []
+      list.push(opt)
+      optsByGroup.set(opt.group_id, list)
+    }
+
+    const groupsByProduct = new Map<string, ProductOptionGroup[]>()
+    for (const grp of optionGroups) {
+      const list = groupsByProduct.get(grp.product_id) ?? []
+      list.push({ ...grp, options: optsByGroup.get(grp.id) ?? [] })
+      groupsByProduct.set(grp.product_id, list)
+    }
+
+    const enrichedProducts = products.map((p) => ({
+      ...p,
+      option_groups: groupsByProduct.get(p.id) ?? [],
+    }))
+
+    return { categories, products: enrichedProducts, branches }
   }, [restaurant.id])
 
   const [q, setQ] = useState('')
@@ -122,6 +204,7 @@ export default function ProductsPage() {
       is_available: true,
       is_published: true,
       unavailable_branch_ids: [],
+      optionGroups: [],
     })
   }
 
@@ -137,6 +220,7 @@ export default function ProductsPage() {
       is_available: p.is_available,
       is_published: p.is_published,
       unavailable_branch_ids: p.unavailable_branch_ids ?? [],
+      optionGroups: (p.option_groups ?? []).map((g) => makeGroupDraft(g)),
     })
   }
 
@@ -154,6 +238,200 @@ export default function ProductsPage() {
     })
   }
 
+  function addOptionGroup() {
+    setForm((prev) => {
+      if (!prev || prev.optionGroups.length >= MAX_OPTION_GROUPS) return prev
+      return { ...prev, optionGroups: [...prev.optionGroups, makeGroupDraft()] }
+    })
+  }
+
+  function removeOptionGroup(groupKey: string) {
+    setForm((prev) => {
+      if (!prev) return prev
+      return { ...prev, optionGroups: prev.optionGroups.filter((g) => g.clientKey !== groupKey) }
+    })
+  }
+
+  function moveOptionGroup(index: number, delta: -1 | 1) {
+    setForm((prev) => {
+      if (!prev) return prev
+      const target = index + delta
+      if (target < 0 || target >= prev.optionGroups.length) return prev
+      const next = [...prev.optionGroups]
+      const [item] = next.splice(index, 1)
+      next.splice(target, 0, item)
+      return { ...prev, optionGroups: next }
+    })
+  }
+
+  function updateOptionGroup(groupKey: string, patchGroup: Partial<OptionGroupDraft>) {
+    setForm((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        optionGroups: prev.optionGroups.map((g) => (g.clientKey === groupKey ? { ...g, ...patchGroup } : g)),
+      }
+    })
+  }
+
+  function addOptionItem(groupKey: string) {
+    setForm((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        optionGroups: prev.optionGroups.map((g) => {
+          if (g.clientKey !== groupKey || g.options.length >= MAX_OPTIONS_PER_GROUP) return g
+          return { ...g, options: [...g.options, makeOptionDraft()] }
+        }),
+      }
+    })
+  }
+
+  function removeOptionItem(groupKey: string, optionKey: string) {
+    setForm((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        optionGroups: prev.optionGroups.map((g) => {
+          if (g.clientKey !== groupKey) return g
+          return { ...g, options: g.options.filter((o) => o.clientKey !== optionKey) }
+        }),
+      }
+    })
+  }
+
+  function moveOptionItem(groupKey: string, index: number, delta: -1 | 1) {
+    setForm((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        optionGroups: prev.optionGroups.map((g) => {
+          if (g.clientKey !== groupKey) return g
+          const target = index + delta
+          if (target < 0 || target >= g.options.length) return g
+          const nextOpts = [...g.options]
+          const [item] = nextOpts.splice(index, 1)
+          nextOpts.splice(target, 0, item)
+          return { ...g, options: nextOpts }
+        }),
+      }
+    })
+  }
+
+  function updateOptionItem(groupKey: string, optionKey: string, patchOpt: Partial<OptionDraft>) {
+    setForm((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        optionGroups: prev.optionGroups.map((g) => {
+          if (g.clientKey !== groupKey) return g
+          return {
+            ...g,
+            options: g.options.map((o) => (o.clientKey === optionKey ? { ...o, ...patchOpt } : o)),
+          }
+        }),
+      }
+    })
+  }
+
+  function validateOptionGroups(groups: OptionGroupDraft[]): string | null {
+    if (groups.length > MAX_OPTION_GROUPS) {
+      return `Puedes agregar hasta ${MAX_OPTION_GROUPS} grupos de opciones por producto.`
+    }
+    for (let i = 0; i < groups.length; i += 1) {
+      const g = groups[i]
+      const gName = g.name.trim()
+      if (!gName) return `Escribe el nombre del grupo de opciones #${i + 1}.`
+      if (gName.length > MAX_OPTION_NAME_LEN) {
+        return `El nombre del grupo "${gName.slice(0, 24)}…" supera los ${MAX_OPTION_NAME_LEN} caracteres.`
+      }
+      if (g.options.length === 0) {
+        return `Agrega al menos una opción en el grupo "${gName}".`
+      }
+      if (g.options.length > MAX_OPTIONS_PER_GROUP) {
+        return `El grupo "${gName}" permite hasta ${MAX_OPTIONS_PER_GROUP} opciones.`
+      }
+      for (let j = 0; j < g.options.length; j += 1) {
+        const o = g.options[j]
+        const oName = o.name.trim()
+        if (!oName) return `Escribe el nombre de la opción #${j + 1} en "${gName}".`
+        if (oName.length > MAX_OPTION_NAME_LEN) {
+          return `La opción "${oName.slice(0, 24)}…" supera los ${MAX_OPTION_NAME_LEN} caracteres.`
+        }
+        const trimmedDelta = o.priceDelta.trim()
+        if (trimmedDelta !== '') {
+          const parsedDelta = parsePrice(trimmedDelta)
+          if (parsedDelta === null || parsedDelta < 0 || parsedDelta > MAX_PRICE_DELTA) {
+            return `El precio extra de "${oName}" debe estar entre 0 y ${MAX_PRICE_DELTA}.`
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  async function syncProductOptions(
+    productId: string,
+    groups: OptionGroupDraft[],
+    previousGroups: ProductOptionGroup[]
+  ) {
+    const keptGroupIds = new Set(groups.map((g) => g.id).filter((id): id is string => Boolean(id)))
+    for (const prevGrp of previousGroups) {
+      if (!keptGroupIds.has(prevGrp.id)) {
+        await unwrap(supabase.from('product_option_groups').delete().eq('id', prevGrp.id))
+      }
+    }
+
+    for (let gIdx = 0; gIdx < groups.length; gIdx += 1) {
+      const grp = groups[gIdx]
+      const grpPayload = {
+        restaurant_id: restaurant.id,
+        product_id: productId,
+        name: grp.name.trim(),
+        selection_mode: grp.selectionMode,
+        sort_order: gIdx,
+      }
+
+      let groupId = grp.id
+      if (groupId) {
+        await unwrap(supabase.from('product_option_groups').update(grpPayload).eq('id', groupId))
+      } else {
+        const createdGrp = await unwrap<ProductOptionGroup>(
+          supabase.from('product_option_groups').insert(grpPayload).select().single()
+        )
+        groupId = createdGrp.id
+      }
+
+      const prevOpts = previousGroups.find((pg) => pg.id === grp.id)?.options ?? []
+      const keptOptIds = new Set(grp.options.map((o) => o.id).filter((id): id is string => Boolean(id)))
+      for (const prevOpt of prevOpts) {
+        if (!keptOptIds.has(prevOpt.id)) {
+          await unwrap(supabase.from('product_options').delete().eq('id', prevOpt.id))
+        }
+      }
+
+      for (let oIdx = 0; oIdx < grp.options.length; oIdx += 1) {
+        const opt = grp.options[oIdx]
+        const rawDelta = opt.priceDelta.trim()
+        const priceDelta = rawDelta === '' ? 0 : (parsePrice(rawDelta) ?? 0)
+        const optPayload = {
+          restaurant_id: restaurant.id,
+          group_id: groupId,
+          name: opt.name.trim(),
+          price_delta: priceDelta,
+          is_available: opt.isAvailable,
+          sort_order: oIdx,
+        }
+
+        if (opt.id) {
+          await unwrap(supabase.from('product_options').update(optPayload).eq('id', opt.id))
+        } else {
+          await unwrap(supabase.from('product_options').insert(optPayload))
+        }
+      }
+    }
+  }
+
   async function save() {
     if (!form) return
     const price = parsePrice(form.price)
@@ -161,7 +439,11 @@ export default function ProductsPage() {
     if (price === null) return setErr('El precio no es válido.')
     if (!form.category_id) return setErr('Selecciona una categoría. Si no tienes, crea una primero.')
 
-    const wasPublished = form.id ? (data?.products.find((x) => x.id === form.id)?.is_published ?? false) : false
+    const optErr = validateOptionGroups(form.optionGroups)
+    if (optErr) return setErr(optErr)
+
+    const existingProduct = form.id ? data?.products.find((x) => x.id === form.id) : undefined
+    const wasPublished = existingProduct?.is_published ?? false
     if (form.is_published && !wasPublished && reached) {
       return setErr('Llegaste al límite de productos activos de tu plan. Oculta otro producto primero.')
     }
@@ -179,15 +461,23 @@ export default function ProductsPage() {
         is_published: form.is_published,
         unavailable_branch_ids: form.unavailable_branch_ids,
       }
-      if (form.id) {
-        await unwrap(supabase.from('products').update(row).eq('id', form.id))
-        triggerPulse(form.id)
+
+      let productId = form.id
+      if (productId) {
+        await unwrap(supabase.from('products').update(row).eq('id', productId))
+        triggerPulse(productId)
       } else {
         const created = await unwrap<Product>(
           supabase.from('products').insert({ ...row, restaurant_id: restaurant.id }).select().single()
         )
-        if (created?.id) triggerPulse(created.id)
+        productId = created?.id
+        if (productId) triggerPulse(productId)
       }
+
+      if (productId) {
+        await syncProductOptions(productId, form.optionGroups, existingProduct?.option_groups ?? [])
+      }
+
       toast('Producto guardado')
       setForm(null)
       reload()
@@ -234,6 +524,39 @@ export default function ProductsPage() {
           .select()
           .single()
       )
+
+      const sourceGroups = p.option_groups ?? []
+      for (let gIdx = 0; gIdx < sourceGroups.length; gIdx += 1) {
+        const grp = sourceGroups[gIdx]
+        const createdGrp = await unwrap<ProductOptionGroup>(
+          supabase
+            .from('product_option_groups')
+            .insert({
+              restaurant_id: restaurant.id,
+              product_id: created.id,
+              name: grp.name,
+              selection_mode: grp.selection_mode,
+              sort_order: grp.sort_order ?? gIdx,
+            })
+            .select()
+            .single()
+        )
+        const sourceOpts = grp.options ?? []
+        for (let oIdx = 0; oIdx < sourceOpts.length; oIdx += 1) {
+          const opt = sourceOpts[oIdx]
+          await unwrap(
+            supabase.from('product_options').insert({
+              restaurant_id: restaurant.id,
+              group_id: createdGrp.id,
+              name: opt.name,
+              price_delta: opt.price_delta,
+              is_available: opt.is_available,
+              sort_order: opt.sort_order ?? oIdx,
+            })
+          )
+        }
+      }
+
       if (created?.id) triggerPulse(created.id)
       toast('Producto duplicado (queda oculto hasta que lo publiques)')
       reload()
@@ -369,6 +692,7 @@ export default function ProductsPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {filtered.map((p) => {
               const unavailCount = p.unavailable_branch_ids?.length ?? 0
+              const optGroupsCount = p.option_groups?.length ?? 0
               const cannotPublish = !p.is_published && reached
               return (
                 <Card
@@ -420,8 +744,13 @@ export default function ProductsPage() {
                       </span>
                     </div>
 
-                    {(!p.is_published || unavailCount > 0) && (
+                    {(optGroupsCount > 0 || !p.is_published || unavailCount > 0) && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {optGroupsCount > 0 && (
+                          <Pill tone="slate">
+                            {optGroupsCount} {optGroupsCount === 1 ? 'grupo de opciones' : 'grupos de opciones'}
+                          </Pill>
+                        )}
                         {!p.is_published && <Pill tone="amber">Oculto</Pill>}
                         {unavailCount > 0 && (
                           <Pill tone="amber">
@@ -611,6 +940,168 @@ export default function ProductsPage() {
                 onChange={(v) => setForm({ ...form, is_published: v })}
                 label="Publicado en el menú"
               />
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#0b101d]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-700 [.panel-dark_&]:text-slate-200">
+                    Opciones ({form.optionGroups.length}/{MAX_OPTION_GROUPS} grupos)
+                  </p>
+                  <p className="text-xs text-slate-500 [.panel-dark_&]:text-slate-400">
+                    Opcionales para el cliente. En “Una sola” puede desmarcar para no elegir ninguna.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={form.optionGroups.length >= MAX_OPTION_GROUPS}
+                  onClick={addOptionGroup}
+                >
+                  <Icon name="plus" className="h-4 w-4" /> Agregar grupo
+                </Button>
+              </div>
+
+              {form.optionGroups.length === 0 && (
+                <p className="rounded-lg border border-dashed border-slate-300/80 px-3 py-2.5 text-xs text-slate-500 [.panel-dark_&]:border-slate-700 [.panel-dark_&]:text-slate-400">
+                  Sin opciones. El cliente pedirá este producto directamente como hoy.
+                </p>
+              )}
+
+              <div className="space-y-3">
+                {form.optionGroups.map((grp, gIdx) => (
+                  <div
+                    key={grp.clientKey}
+                    className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs [.panel-dark_&]:border-slate-800 [.panel-dark_&]:bg-[#111827]"
+                  >
+                    <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_220px_auto] sm:items-start">
+                      <Field label={`Grupo ${gIdx + 1}`} hint={`${grp.name.length}/${MAX_OPTION_NAME_LEN}`}>
+                        <Input
+                          value={grp.name}
+                          maxLength={MAX_OPTION_NAME_LEN}
+                          placeholder="Ej. Tipo o Temperatura"
+                          onChange={(e) => updateOptionGroup(grp.clientKey, { name: e.target.value })}
+                        />
+                      </Field>
+
+                      <Field label="Selección">
+                        <Select
+                          value={grp.selectionMode}
+                          onChange={(e) =>
+                            updateOptionGroup(grp.clientKey, {
+                              selectionMode: e.target.value as OptionSelectionMode,
+                            })
+                          }
+                        >
+                          <option value="single">Una sola</option>
+                          <option value="multiple">Varias opciones</option>
+                        </Select>
+                      </Field>
+
+                      <div className="flex items-center gap-1 sm:mt-6">
+                        <IconButton
+                          label="Subir grupo"
+                          disabled={gIdx === 0}
+                          onClick={() => moveOptionGroup(gIdx, -1)}
+                        >
+                          <span className="text-xs font-bold">↑</span>
+                        </IconButton>
+                        <IconButton
+                          label="Bajar grupo"
+                          disabled={gIdx === form.optionGroups.length - 1}
+                          onClick={() => moveOptionGroup(gIdx, 1)}
+                        >
+                          <span className="text-xs font-bold">↓</span>
+                        </IconButton>
+                        <IconButton
+                          label="Eliminar grupo"
+                          onClick={() => removeOptionGroup(grp.clientKey)}
+                          className="text-slate-400 hover:bg-rose-50 hover:text-rose-600 [.panel-dark_&]:hover:bg-rose-950/60 [.panel-dark_&]:hover:text-rose-400"
+                        >
+                          <Icon name="trash" className="h-4 w-4" />
+                        </IconButton>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 border-t border-slate-100 pt-2.5 [.panel-dark_&]:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-600 [.panel-dark_&]:text-slate-300">
+                          Opciones ({grp.options.length}/{MAX_OPTIONS_PER_GROUP})
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={grp.options.length >= MAX_OPTIONS_PER_GROUP}
+                          onClick={() => addOptionItem(grp.clientKey)}
+                          className="h-8 px-2.5 text-xs"
+                        >
+                          <Icon name="plus" className="h-3.5 w-3.5" /> Añadir opción
+                        </Button>
+                      </div>
+
+                      {grp.options.map((opt, oIdx) => (
+                        <div
+                          key={opt.clientKey}
+                          className="grid gap-2 rounded-lg bg-slate-50/90 p-2.5 sm:grid-cols-[1fr_132px_auto] sm:items-center [.panel-dark_&]:bg-[#0b101d]"
+                        >
+                          <Input
+                            value={opt.name}
+                            maxLength={MAX_OPTION_NAME_LEN}
+                            placeholder={oIdx === 0 ? 'Ej. Helada o Queso extra' : 'Nombre de opción'}
+                            aria-label={`Nombre de opción ${oIdx + 1}`}
+                            onChange={(e) =>
+                              updateOptionItem(grp.clientKey, opt.clientKey, { name: e.target.value })
+                            }
+                          />
+
+                          <Input
+                            value={opt.priceDelta}
+                            inputMode="decimal"
+                            placeholder={`+0 (${restaurant.currency})`}
+                            aria-label={`Precio extra de opción ${oIdx + 1}`}
+                            onChange={(e) =>
+                              updateOptionItem(grp.clientKey, opt.clientKey, { priceDelta: e.target.value })
+                            }
+                          />
+
+                          <div className="flex flex-wrap items-center justify-between gap-1 sm:justify-end">
+                            <Toggle
+                              checked={opt.isAvailable}
+                              onChange={(v) =>
+                                updateOptionItem(grp.clientKey, opt.clientKey, { isAvailable: v })
+                              }
+                              label="Disp."
+                            />
+                            <IconButton
+                              label="Subir opción"
+                              disabled={oIdx === 0}
+                              onClick={() => moveOptionItem(grp.clientKey, oIdx, -1)}
+                            >
+                              <span className="text-xs font-bold">↑</span>
+                            </IconButton>
+                            <IconButton
+                              label="Bajar opción"
+                              disabled={oIdx === grp.options.length - 1}
+                              onClick={() => moveOptionItem(grp.clientKey, oIdx, 1)}
+                            >
+                              <span className="text-xs font-bold">↓</span>
+                            </IconButton>
+                            <IconButton
+                              label="Eliminar opción"
+                              onClick={() => removeOptionItem(grp.clientKey, opt.clientKey)}
+                              className="text-slate-400 hover:bg-rose-50 hover:text-rose-600 [.panel-dark_&]:hover:bg-rose-950/60 [.panel-dark_&]:hover:text-rose-400"
+                            >
+                              <Icon name="trash" className="h-4 w-4" />
+                            </IconButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {branches.length > 0 && (

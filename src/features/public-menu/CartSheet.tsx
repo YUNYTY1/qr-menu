@@ -13,13 +13,23 @@ import {
 } from '@/lib/wa'
 import { supabase } from '@/lib/supabase'
 import Icon from '@/components/ui/Icon'
-import { useCart } from './cart'
+import { useCart, type SelectedCartOption } from './cart'
 import { Sheet } from './MenuSheets'
 
 /** Id interno de la sucursal "Principal" (el local del restaurante). Nunca se envía a la base de datos: el pedido va sin sucursal. */
 export const PRINCIPAL_BRANCH_ID = 'principal'
 
 const FIELD = 'w-full rounded-xl border border-[var(--card-border)] bg-transparent px-3.5 py-2.5 text-sm outline-none placeholder:text-[var(--card-muted)] focus:border-[var(--primary)]'
+
+function formatLineLabelWithOptions(name: string, opts: SelectedCartOption[] | undefined, cur: string): string {
+  const cleanName = prettyTitle(name)
+  if (!opts || opts.length === 0) return cleanName
+  const parts = opts.map((o) => {
+    const label = prettyTitle(o.name)
+    return o.price_delta > 0 ? `${label} (+${money(cur, o.price_delta)})` : label
+  })
+  return `${cleanName} [${parts.join(', ')}]`
+}
 
 export function CartSheet({
   restaurantId,
@@ -101,7 +111,11 @@ export function CartSheet({
 
     let orderNumber: number | null = null
     let ticketUrl: string | null = null
-    let lines: { name: string; price: number; qty: number }[] = cart.lines
+    let lines: { name: string; price: number; qty: number }[] = cart.lines.map((l) => ({
+      name: formatLineLabelWithOptions(l.name, l.selectedOptions, cur),
+      price: l.price,
+      qty: l.qty,
+    }))
     let total = cart.total
     const lat = deliveryType === 'delivery' ? coords?.lat ?? null : null
     const lng = deliveryType === 'delivery' ? coords?.lng ?? null : null
@@ -120,7 +134,12 @@ export function CartSheet({
         p_payment_method: paymentMethod,
         p_cash_amount: paymentMethod === 'efectivo' ? cashAmount.trim() || null : null,
         p_notes: notes.trim() || null,
-        p_items: cart.lines.map((l) => ({ id: l.id, qty: l.qty, kind: l.kind })),
+        p_items: cart.lines.map((l) => ({
+          id: l.id,
+          qty: l.qty,
+          kind: l.kind,
+          option_ids: (l.selectedOptions ?? []).map((o) => o.id),
+        })),
         p_branch: branch && branch.id !== PRINCIPAL_BRANCH_ID ? branch.id : null,
       })
 
@@ -135,8 +154,15 @@ export function CartSheet({
         // Número de pedido del día (se reinicia cada día y por sucursal)
         orderNumber = data.daily_number ?? data.order_number
         ticketUrl = `${window.location.origin}/pedido/${data.id}`
-        lines = (data.items as Array<{ name: string; price: number | string; qty: number | string }>).map((i) => ({
-          name: i.name,
+        lines = (
+          data.items as Array<{
+            name: string
+            price: number | string
+            qty: number | string
+            options?: SelectedCartOption[]
+          }>
+        ).map((i) => ({
+          name: formatLineLabelWithOptions(i.name, i.options, cur),
           price: Number(i.price),
           qty: Number(i.qty),
         }))
@@ -177,7 +203,7 @@ export function CartSheet({
     <Sheet onClose={onClose} title="Tu pedido">
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--card-border)] bg-[var(--surface)] p-5">
         <h2 className="text-lg font-bold">Tu pedido</h2>
-        <button onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
+        <button type="button" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
       </div>
 
       <div className="space-y-4 p-5">
@@ -323,22 +349,32 @@ export function CartSheet({
                 Resumen del pedido
               </p>
               {cart.lines.map((l) => (
-                <div key={l.id} className="flex items-center gap-3">
+                <div key={l.lineKey} className="flex items-start gap-3">
                   {l.image_url && (
                     <img
                       src={l.image_url}
                       alt={prettyTitle(l.name)}
-                      className="h-11 w-11 shrink-0 rounded-xl object-cover bg-[var(--secondary)]"
+                      className="h-11 w-11 shrink-0 rounded-xl bg-[var(--secondary)] object-cover"
                     />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{prettyTitle(l.name)}</p>
-                    <p className="text-xs text-[var(--card-muted)]">{money(cur, l.price)} c/u</p>
+                    {l.selectedOptions && l.selectedOptions.length > 0 && (
+                      <ul className="mt-0.5 space-y-0.5 text-[11px] text-[var(--card-muted)]">
+                        {l.selectedOptions.map((o) => (
+                          <li key={o.id} className="truncate">
+                            • {prettyTitle(o.name)}
+                            {o.price_delta > 0 ? ` (+${money(cur, o.price_delta)})` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="mt-0.5 text-xs text-[var(--card-muted)]">{money(cur, l.price)} c/u</p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => cart.setQty(l.id, l.qty - 1)} aria-label="Quitar uno" className="h-7 w-7 rounded-full border border-[var(--card-border)] text-base leading-none">−</button>
+                    <button type="button" onClick={() => cart.setQty(l.lineKey, l.qty - 1)} aria-label="Quitar uno" className="h-7 w-7 rounded-full border border-[var(--card-border)] text-base leading-none">−</button>
                     <span className="w-5 text-center text-sm font-semibold">{l.qty}</span>
-                    <button onClick={() => cart.setQty(l.id, l.qty + 1)} aria-label="Agregar uno" className="h-7 w-7 rounded-full border border-[var(--card-border)] text-base leading-none">+</button>
+                    <button type="button" onClick={() => cart.setQty(l.lineKey, l.qty + 1)} aria-label="Agregar uno" className="h-7 w-7 rounded-full border border-[var(--card-border)] text-base leading-none">+</button>
                   </div>
                   <p className="w-16 text-right text-sm font-bold">{money(cur, l.price * l.qty)}</p>
                 </div>
@@ -384,7 +420,7 @@ export function CartSheet({
                   value={cashAmount}
                   onChange={(e) => setCashAmount(e.target.value)}
                   maxLength={12}
-                  placeholder={`¿Con cuánto pagas? (opcional, ej.: 50)`}
+                  placeholder="¿Con cuánto pagas? (opcional, ej.: 50)"
                   className={FIELD}
                 />
               )}
@@ -406,6 +442,7 @@ export function CartSheet({
         {orderError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{orderError}</p>}
 
         <button
+          type="button"
           onClick={send}
           disabled={!canSend}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--btn)] py-3.5 font-semibold text-[var(--on-btn)] disabled:opacity-40"
@@ -415,7 +452,7 @@ export function CartSheet({
 
         <p className="text-center text-xs text-[var(--card-muted)]">Se abrirá WhatsApp con tu pedido listo. Tú lo envías.</p>
         {cart.lines.length > 0 && (
-          <button onClick={cart.clear} className="w-full text-center text-xs text-[var(--card-muted)] underline">
+          <button type="button" onClick={cart.clear} className="w-full text-center text-xs text-[var(--card-muted)] underline">
             Vaciar pedido
           </button>
         )}

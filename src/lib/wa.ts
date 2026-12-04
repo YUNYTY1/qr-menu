@@ -95,8 +95,10 @@ export function buildOrderMessage(o: {
     ...(isDelivery && address ? [quote(`${ICONOS.direccion} ${address}`)] : []),
     ...(isDelivery && reference ? [quote(`${ICONOS.referencia} Ref: ${reference}`)] : []),
     ...(notes ? ['', `${ICONOS.notas} *Indicaciones:*`, quote(notes)] : []),
-    ...(isDelivery && o.locationUrl ? ['', `${ICONOS.gps} *Ubicación:*`, o.locationUrl] : []),
     ...(o.ticketUrl ? ['', `${ICONOS.ticket} *Ver ticket:*`, o.ticketUrl] : []),
+    ...(isDelivery && o.locationUrl ? ['', `${ICONOS.gps} *Ubicación:*`, o.locationUrl] : []),
+    '',
+    `_Pedido gestionado con *TuCartaPe*_`,
   ].join('\n')
 }
 

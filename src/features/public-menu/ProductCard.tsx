@@ -24,8 +24,13 @@ function Media({ p, available, className }: { p: Product; available: boolean; cl
 
 function AddBtn({ name, available, onAdd, sm = false }: { name: string; available: boolean; onAdd: () => void; sm?: boolean }) {
   return (
-    <button onClick={(e) => { e.stopPropagation(); onAdd() }} disabled={!available} aria-label={`Agregar ${name}`}
-      className={`flex shrink-0 items-center justify-center rounded-full bg-[var(--btn)] text-[var(--on-btn)] shadow-[0_8px_16px_-6px_var(--btn)] transition active:scale-90 disabled:opacity-30 disabled:shadow-none ${sm ? 'h-7 w-7' : 'h-9 w-9'}`}>
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onAdd() }}
+      disabled={!available}
+      aria-label={`Agregar ${name}`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-[var(--btn)] text-[var(--on-btn)] shadow-[0_8px_16px_-6px_var(--btn)] transition active:scale-90 disabled:opacity-30 disabled:shadow-none ${sm ? 'h-7 w-7' : 'h-9 w-9'}`}
+    >
       <Icon name="plus" className={sm ? 'h-4 w-4' : 'h-5 w-5'} />
     </button>
   )
@@ -82,6 +87,14 @@ export function ProductCard({
   const name = prettyTitle(p.name)
   const desc = p.description ? prettySentence(p.description) : ''
   const pop = { animationDelay: `${Math.min(delay, 8) * 45}ms` }
+  const hasOptions = Array.isArray(p.option_groups) && p.option_groups.length > 0
+  const handleQuickAdd = () => {
+    if (hasOptions) {
+      onOpen()
+      return
+    }
+    onAdd()
+  }
 
   // ---- Cuadrícula simple: estilo limpio de 2 columnas con foto arriba, botón + flotante, precio y nombre ----
   if (layout === 'simple') {
@@ -95,7 +108,7 @@ export function ProductCard({
             </span>
           )}
           <div className="absolute right-2 top-2">
-            <AddBtn name={name} available={available} onAdd={onAdd} />
+            <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
           </div>
         </div>
         <div className="mt-2 min-w-0">
@@ -122,9 +135,14 @@ export function ProductCard({
         <div className="flex min-w-0 flex-1 flex-col p-2.5">
           <h3 className="line-clamp-2 break-words text-sm font-bold leading-snug">{name}</h3>
           {desc && <p className={`mt-0.5 line-clamp-2 text-[11px] leading-snug ${soft}`}>{desc}</p>}
+          {hasOptions && (
+            <span className={`mt-1 inline-block w-fit rounded-full bg-[var(--secondary)] px-2 py-0.5 text-[10px] font-semibold ${soft}`}>
+              Con opciones
+            </span>
+          )}
           <div className="mt-auto flex items-center justify-between gap-1.5 pt-2">
             <span className="whitespace-nowrap text-[15px] font-extrabold">{money(cur, p.price)}</span>
-            <AddBtn name={name} available={available} onAdd={onAdd} />
+            <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
           </div>
         </div>
       </article>
@@ -139,7 +157,7 @@ export function ProductCard({
           <Media p={p} available={available} className="aspect-square w-full" />
           {!available && <span className="absolute left-1 top-1 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">Agotado</span>}
           <div className="absolute right-1 top-1"><FavBtn overlay sm fav={fav} onFav={onFav} /></div>
-          <div className="absolute bottom-1.5 right-1.5"><AddBtn sm name={name} available={available} onAdd={onAdd} /></div>
+          <div className="absolute bottom-1.5 right-1.5"><AddBtn sm name={name} available={available} onAdd={handleQuickAdd} /></div>
         </div>
         <div className="min-w-0 p-2">
           <h3 className="line-clamp-2 break-words text-xs font-bold leading-tight">{name}</h3>
@@ -157,12 +175,17 @@ export function ProductCard({
           {!available && <span className={`mb-1 inline-block ${SOLD_OUT_BADGE}`}>Agotado</span>}
           <h3 className="break-words text-[15px] font-bold leading-snug">{name}</h3>
           {desc && <p className={`mt-0.5 line-clamp-2 text-xs leading-snug ${soft}`}>{desc}</p>}
+          {hasOptions && (
+            <span className={`mt-1 inline-block rounded-full bg-[var(--secondary)] px-2 py-0.5 text-[10px] font-semibold ${soft}`}>
+              Con opciones
+            </span>
+          )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <span className="whitespace-nowrap text-base font-extrabold">{money(cur, p.price)}</span>
           <div className="flex items-center gap-1.5">
             <FavBtn fav={fav} onFav={onFav} soft={soft} />
-            <AddBtn sm name={name} available={available} onAdd={onAdd} />
+            <AddBtn sm name={name} available={available} onAdd={handleQuickAdd} />
           </div>
         </div>
       </article>
@@ -190,9 +213,14 @@ export function ProductCard({
           <FavBtn fav={fav} onFav={onFav} soft={soft} />
         </div>
         {desc && <p className={`mt-1 line-clamp-2 text-xs leading-snug ${soft}`}>{desc}</p>}
+        {hasOptions && (
+          <span className={`mt-1.5 inline-block w-fit rounded-full bg-[var(--secondary)] px-2 py-0.5 text-[10px] font-semibold ${soft}`}>
+            Con opciones
+          </span>
+        )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <span className="whitespace-nowrap text-lg font-extrabold">{money(cur, p.price)}</span>
-          <AddBtn name={name} available={available} onAdd={onAdd} />
+          <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
         </div>
       </div>
     </article>

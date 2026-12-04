@@ -8,6 +8,13 @@ import { cleanPhone, googleMapsUrl, PAYMENT_LABELS, type DeliveryType, type Paym
 type OrderStatus = 'pending' | 'confirmed' | 'delivered' | 'cancelled' | 'canceled'
 type PaymentStatus = 'pending' | 'paid'
 
+interface TicketItemOption {
+  id?: string
+  name: string
+  price_delta?: number | string | null
+  group_name?: string | null
+}
+
 interface OrderRow {
   id: string
   order_number: number
@@ -24,7 +31,14 @@ interface OrderRow {
   payment_method: PaymentMethod
   cash_amount: string | null
   notes: string | null
-  items: Array<{ id: string; name: string; price: number; qty: number; image_url?: string | null }>
+  items: Array<{
+    id: string
+    name: string
+    price: number
+    qty: number
+    image_url?: string | null
+    options?: TicketItemOption[] | null
+  }>
   total: number
   status?: OrderStatus
   payment_status?: PaymentStatus
@@ -56,6 +70,19 @@ function fmtHoraLima(iso?: string | null): string | null {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+function formatTicketItemTitle(name: string, options: TicketItemOption[] | null | undefined, cur: string): string {
+  const base = prettyTitle(name)
+  if (!Array.isArray(options) || options.length === 0) return base
+  const parts = options
+    .map((o) => {
+      const optName = prettyTitle(o.name)
+      const delta = Number(o.price_delta ?? 0)
+      return delta > 0 ? `${optName} (+${money(cur, delta)})` : optName
+    })
+    .filter(Boolean)
+  return parts.length > 0 ? `${base} [${parts.join(', ')}]` : base
 }
 
 export default function OrderTicketPage() {
@@ -323,7 +350,9 @@ export default function OrderTicketPage() {
                   <img src={item.image_url} alt={item.name} className="h-12 w-12 rounded-xl bg-stone-100 object-cover" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{item.qty}x {prettyTitle(item.name)}</p>
+                  <p className="text-sm font-semibold">
+                    {item.qty}x {formatTicketItemTitle(item.name, item.options, cur)}
+                  </p>
                   <p className="text-xs text-stone-500">{money(cur, item.price)} c/u</p>
                 </div>
                 <p className="text-sm font-bold">{money(cur, item.price * item.qty)}</p>

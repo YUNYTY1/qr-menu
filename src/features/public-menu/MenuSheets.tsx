@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Product, Promotion, PublicRestaurant } from '@/types'
 import { money } from '@/lib/format'
 import { prettySentence, prettyTitle } from '@/lib/text'
@@ -6,6 +6,7 @@ import { cleanPhone, whatsappUrl } from '@/lib/wa'
 import Icon from '@/components/ui/Icon'
 import { Ico, SOCIALS, socialUrl } from './menuHelpers'
 import { Thumb } from './ProductCard'
+import type { SelectedCartOption } from './cart'
 
 export function Sheet({ onClose, title, children }: { onClose: () => void; title: string; children: ReactNode }) {
   useEffect(() => {
@@ -102,27 +103,141 @@ export function ProductSheet({
   closed?: boolean
   cur: string
   onClose: () => void
-  onAdd: () => void
+  onAdd: (selectedOptions: SelectedCartOption[]) => void
 }) {
+  const groups = useMemo(() => {
+    const raw = Array.isArray(p.option_groups) ? p.option_groups : []
+    return raw
+      .map((g) => ({
+        ...g,
+        options: (g.options ?? []).filter((o) => o.is_available !== false),
+      }))
+      .filter((g) => g.options.length > 0)
+  }, [p.option_groups])
+
+  const [selectedByGroup, setSelectedByGroup] = useState<Record<string, string[]>>({})
+
+  useEffect(() => {
+    setSelectedByGroup({})
+  }, [p.id])
+
+  function toggleOption(groupId: string, mode: 'single' | 'multiple', optionId: string) {
+    setSelectedByGroup((prev) => {
+      const current = prev[groupId] ?? []
+      if (mode === 'single') {
+        const nextIds = current.includes(optionId) ? [] : [optionId]
+        return { ...prev, [groupId]: nextIds }
+      }
+      const nextIds = current.includes(optionId)
+        ? current.filter((id) => id !== optionId)
+        : [...current, optionId]
+      return { ...prev, [groupId]: nextIds }
+    })
+  }
+
+  const chosenOptions = useMemo<SelectedCartOption[]>(() => {
+    const result: SelectedCartOption[] = []
+    for (const grp of groups) {
+      const picked = new Set(selectedByGroup[grp.id] ?? [])
+      for (const opt of grp.options) {
+        if (picked.has(opt.id)) {
+          const delta = Number(opt.price_delta)
+          result.push({
+            id: opt.id,
+            name: opt.name,
+            price_delta: Number.isFinite(delta) && delta >= 0 ? delta : 0,
+            group_name: grp.name,
+          })
+        }
+      }
+    }
+    return result
+  }, [groups, selectedByGroup])
+
+  const unitPrice = Number(p.price) + chosenOptions.reduce((acc, o) => acc + o.price_delta, 0)
+
   return (
     <Sheet onClose={onClose} title={p.name}>
       {p.image_url ? (
         <div className="relative">
           <Thumb p={p} available={available} className="aspect-[4/3] w-full" />
-          <button onClick={onClose} aria-label="Cerrar" className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-white"><Icon name="close" className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-white"><Icon name="close" className="h-5 w-5" /></button>
         </div>
       ) : (
         <div className="flex justify-end p-3">
-          <button onClick={onClose} aria-label="Cerrar" className="rounded-full bg-black/10 p-1.5"><Icon name="close" className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full bg-black/10 p-1.5"><Icon name="close" className="h-5 w-5" /></button>
         </div>
       )}
-      <div className="space-y-2 p-5 pt-3">
-        <h2 className="text-xl font-bold">{prettyTitle(p.name)}</h2>
-        {p.description && <p className="text-sm text-[var(--card-muted)]">{prettySentence(p.description)}</p>}
-        <p className="text-xl font-extrabold text-[var(--primary)]">{money(cur, p.price)}</p>
-        <button onClick={onAdd} disabled={!available || closed}
-          className="mt-2 w-full rounded-xl bg-[var(--btn)] py-3 font-semibold text-[var(--on-btn)] transition active:scale-[0.98] disabled:opacity-40">
-          {closed ? 'Cerrado por ahora' : available ? 'Agregar al pedido' : 'Agotado'}
+      <div className="space-y-3.5 p-5 pt-3">
+        <div>
+          <h2 className="text-xl font-bold">{prettyTitle(p.name)}</h2>
+          {p.description && <p className="mt-1 text-sm text-[var(--card-muted)]">{prettySentence(p.description)}</p>}
+          <p className="mt-1.5 text-xl font-extrabold text-[var(--primary)]">{money(cur, unitPrice)}</p>
+        </div>
+
+        {groups.length > 0 && (
+          <div className="space-y-3 border-t border-[var(--card-border)] pt-3">
+            {groups.map((grp) => {
+              const picked = new Set(selectedByGroup[grp.id] ?? [])
+              const isSingle = grp.selection_mode === 'single'
+              return (
+                <div key={grp.id} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wide">{prettyTitle(grp.name)}</p>
+                    <span className="text-[11px] text-[var(--card-muted)]">
+                      {isSingle ? 'Opcional · 1 sola (toca de nuevo para quitar)' : 'Opcional · varias'}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {grp.options.map((opt) => {
+                      const active = picked.has(opt.id)
+                      const delta = Number(opt.price_delta) || 0
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => toggleOption(grp.id, grp.selection_mode, opt.id)}
+                          aria-pressed={active}
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition ${
+                            active
+                              ? 'border-[var(--primary)] bg-[var(--primary)]/10 font-semibold'
+                              : 'border-[var(--card-border)] hover:border-[var(--primary)]/50'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center border ${
+                                isSingle ? 'rounded-full' : 'rounded'
+                              } ${
+                                active
+                                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                  : 'border-[var(--card-muted)]'
+                              }`}
+                            >
+                              {active && <span className={isSingle ? 'h-1.5 w-1.5 rounded-full bg-current' : 'text-[10px] font-bold leading-none'}>✓</span>}
+                            </span>
+                            <span className="truncate">{prettyTitle(opt.name)}</span>
+                          </span>
+                          <span className="shrink-0 text-xs font-bold text-[var(--card-muted)]">
+                            {delta > 0 ? `+${money(cur, delta)}` : 'Gratis'}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => onAdd(chosenOptions)}
+          disabled={!available || closed}
+          className="mt-2 w-full rounded-xl bg-[var(--btn)] py-3 font-semibold text-[var(--on-btn)] transition active:scale-[0.98] disabled:opacity-40"
+        >
+          {closed ? 'Cerrado por ahora' : available ? `Agregar al pedido · ${money(cur, unitPrice)}` : 'Agotado'}
         </button>
       </div>
     </Sheet>
