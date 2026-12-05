@@ -3,16 +3,10 @@ import { useLocation } from 'react-router-dom'
 
 const SITE = 'https://tucartape.com'
 
-// Rutas internas / de acceso que Google no debe mostrar en resultados
-const NOINDEX_PREFIXES = [
-  '/login',
-  '/registro',
-  '/reset-password',
-  '/empezar',
-  '/pedido',
-  '/panel',
-  '/superadmin',
-]
+// Lista BLANCA: solo estas páginas pueden salir en Google.
+// Todo lo demás (login, registro, panel, superadmin, pedidos, cartas /m/..., rutas nuevas
+// que agregues en el futuro, subdominios de prueba) lleva "noindex" automáticamente.
+const INDEXABLE_PATHS = new Set(['/', '/terminos', '/privacidad', '/libro-de-reclamaciones'])
 
 function setRobots(noindex: boolean) {
   let tag = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]')
@@ -25,7 +19,7 @@ function setRobots(noindex: boolean) {
     tag.name = 'robots'
     document.head.appendChild(tag)
   }
-  tag.content = 'noindex'
+  tag.content = 'noindex, nofollow'
 }
 
 function setCanonical(href: string | null) {
@@ -49,14 +43,14 @@ export default function SeoByRoute() {
   useEffect(() => {
     const host = window.location.hostname.toLowerCase()
     const isMainDomain = host === 'tucartape.com' || host === 'www.tucartape.com'
-    const isAppSubdomain = host.startsWith('app.')
 
-    const isNoIndexRoute = NOINDEX_PREFIXES.some(
-      (p) => pathname === p || pathname.startsWith(p + '/'),
-    )
+    // "/terminos/" y "/terminos" se tratan igual
+    const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+    const indexable = isMainDomain && INDEXABLE_PATHS.has(path)
 
-    setRobots(isAppSubdomain || isNoIndexRoute)
-    setCanonical(isMainDomain && pathname === '/' ? `${SITE}/` : null)
+    setRobots(!indexable)
+    // La canónica siempre apunta a la versión https sin "www"
+    setCanonical(indexable ? (path === '/' ? `${SITE}/` : `${SITE}${path}`) : null)
   }, [pathname])
 
   return null
