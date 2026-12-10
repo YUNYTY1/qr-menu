@@ -448,7 +448,7 @@ function Inner({ data, slug, preview }: Props) {
                 <Ico n="search" className="h-5 w-5" />
               </span>
               <span className="truncate text-sm text-[var(--card-muted)]">
-                Buscar un plato, maki o bebida…
+                Buscar un producto.....
               </span>
             </button>
           </div>
