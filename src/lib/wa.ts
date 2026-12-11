@@ -50,6 +50,8 @@ export function buildOrderMessage(o: {
   ticketUrl?: string | null
   locationUrl?: string | null
   deliveryType: DeliveryType
+  deliveryZoneName?: string | null
+  deliveryZonePrice?: number | null
   customerName: string
   customerPhone?: string
   address?: string
@@ -73,6 +75,15 @@ export function buildOrderMessage(o: {
   const reference = o.reference?.trim() || ''
   const notes = o.notes?.trim() || ''
   const isDelivery = o.deliveryType === 'delivery'
+  const zoneName = o.deliveryZoneName?.trim() || ''
+  const hasZonePrice =
+    isDelivery && typeof o.deliveryZonePrice === 'number' && Number.isFinite(o.deliveryZonePrice) && o.deliveryZonePrice > 0
+
+  const deliveryHeader = isDelivery
+    ? zoneName
+      ? `${ICONOS.delivery} *DELIVERY (${zoneName})*`
+      : `${ICONOS.delivery} *DELIVERY*`
+    : `${ICONOS.recojo} *RECOJO EN TIENDA*`
 
   const payment =
     o.paymentMethod === 'efectivo' && o.cashAmount?.trim()
@@ -85,11 +96,14 @@ export function buildOrderMessage(o: {
     '',
     `${ICONOS.productos} *PRODUCTOS*`,
     ...rows,
+    ...(hasZonePrice
+      ? [quote(`${ICONOS.delivery} Delivery${zoneName ? ` (${zoneName})` : ''} — ${o.currency} ${o.deliveryZonePrice!.toFixed(2)}`)]
+      : []),
     '',
     `${ICONOS.total} *TOTAL ESTIMADO: ${o.currency} ${o.total.toFixed(2)}*`,
     `${ICONOS.pago} *Pago:* ${payment}`,
     '',
-    isDelivery ? `${ICONOS.delivery} *DELIVERY*` : `${ICONOS.recojo} *RECOJO EN TIENDA*`,
+    deliveryHeader,
     quote(`${ICONOS.cliente} ${o.customerName.trim()}`),
     ...(phone ? [quote(`${ICONOS.telefono} ${phone}`)] : []),
     ...(isDelivery && address ? [quote(`${ICONOS.direccion} ${address}`)] : []),

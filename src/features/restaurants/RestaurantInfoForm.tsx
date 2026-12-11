@@ -5,7 +5,7 @@ import { isPhone, isSlug } from '@/lib/validators'
 import { publicUrl } from '@/lib/tenant'
 import { DAY_ORDER, dayName, slotsToHours } from '@/lib/schedule'
 import { parseMapLocation } from '@/lib/maps'
-import type { Restaurant, ScheduleSlot, Socials } from '@/types'
+import type { DeliveryZone, Restaurant, ScheduleSlot, Socials } from '@/types'
 import { Button } from '@/components/ui/Button'
 import { Card, useToast } from '@/components/ui/Feedback'
 import { Field, Input, Select, Textarea } from '@/components/ui/Form'
@@ -18,6 +18,13 @@ const TIMEZONES: [string, string][] = [
   ['America/Mexico_City', 'México (Ciudad de México)'],
 ]
 const NEW_SLOT: ScheduleSlot = { days: [1, 2, 3, 4, 5], open: '12:00', close: '22:00' }
+
+function newZoneId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `zone_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
 
 /** Datos comerciales del restaurante. El slug (dirección pública) solo lo edita el superadmin. */
 export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, onSaved }: {
@@ -33,15 +40,34 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
   })
   const [schedule, setSchedule] = useState<ScheduleSlot[]>(restaurant.schedule ?? [])
   const [socials, setSocials] = useState<Socials>(restaurant.socials ?? {})
+  const [deliveryZonesEnabled, setDeliveryZonesEnabled] = useState<boolean>(Boolean(restaurant.delivery_zones_enabled))
+  const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>(
+    Array.isArray(restaurant.delivery_zones) && restaurant.delivery_zones.length > 0
+      ? restaurant.delivery_zones
+      : [{ id: newZoneId(), name: '', price: 0 }]
+  )
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
   const setSlot = (i: number, patch: Partial<ScheduleSlot>) => setSchedule((s) => s.map((x, k) => (k === i ? { ...x, ...patch } : x)))
 
+  const addZone = () => {
+    setDeliveryZones((prev) => [...prev, { id: newZoneId(), name: '', price: 0 }])
+  }
+
+  const updateZone = (id: string, patch: Partial<DeliveryZone>) => {
+    setDeliveryZones((prev) => prev.map((z) => (z.id === id ? { ...z, ...patch } : z)))
+  }
+
+  const removeZone = (id: string) => {
+    setDeliveryZones((prev) => prev.filter((z) => z.id !== id))
+  }
+
   const legacyHours = restaurant.hours ?? []
   const hadSchedule = (restaurant.schedule?.length ?? 0) > 0
   const zones = TIMEZONES.some(([v]) => v === f.timezone) ? TIMEZONES : [...TIMEZONES, [f.timezone, f.timezone] as [string, string]]
   const mapPreview = parseMapLocation(f.map_location)
+  const currencyLabel = (f.currency.trim() || 'S/').trim()
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -58,6 +84,33 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
       if (!TIME.test(s.open) || !TIME.test(s.close)) return setErr('Completa la hora de apertura y de cierre de cada horario.')
       if (s.open === s.close) return setErr('La hora de apertura y la de cierre no pueden ser iguales.')
     }
+
+    let cleanedZones: DeliveryZone[] = []
+    if (deliveryZonesEnabled) {
+      for (const z of deliveryZones) {
+        const nameClean = z.name.trim()
+        const priceNum = Number(z.price)
+        if (!nameClean) return setErr('Escribe el nombre de cada zona de delivery o elimina las filas vacías.')
+        if (!Number.isFinite(priceNum) || priceNum < 0) return setErr('El costo de cada zona de delivery debe ser un número mayor o igual a 0.')
+        cleanedZones.push({
+          id: z.id || newZoneId(),
+          name: nameClean,
+          price: Math.round(priceNum * 100) / 100,
+        })
+      }
+      if (cleanedZones.length === 0) {
+        return setErr('Agrega al menos una zona de delivery o desactiva la opción.')
+      }
+    } else {
+      cleanedZones = deliveryZones
+        .filter((z) => z.name.trim().length > 0)
+        .map((z) => ({
+          id: z.id || newZoneId(),
+          name: z.name.trim(),
+          price: Number.isFinite(Number(z.price)) && Number(z.price) >= 0 ? Math.round(Number(z.price) * 100) / 100 : 0,
+        }))
+    }
+
     const cleaned: ScheduleSlot[] = schedule.map((s) => ({ days: Array.from(new Set(s.days)).sort((a, b) => a - b), open: s.open, close: s.close }))
     // El texto que ve el cliente se genera desde las franjas. Sin franjas: se conserva el texto anterior,
     // salvo que el dueño haya borrado horarios que antes tenía.
@@ -67,12 +120,17 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
       const patch: Record<string, unknown> = {
         name: f.name.trim(), description: f.description.trim() || null, address: f.address.trim() || null,
         map_location: f.map_location.trim() || null,
-        phone: f.phone.trim() || null, whatsapp: f.whatsapp.trim() || null, currency: f.currency.trim() || 'S/',
+        phone: f.phone.trim() || null, whatsapp: f.whatsapp.trim() || null, currency: currencyLabel,
         cuisine: f.cuisine.trim() || null, city: f.city.trim() || null, delivery_time: f.delivery_time.trim() || null,
         timezone: f.timezone, schedule: cleaned, hours, socials,
+        delivery_zones_enabled: deliveryZonesEnabled,
+        delivery_zones: cleanedZones,
       }
       if (canEditSlug) patch.slug = f.slug.trim()
       await unwrap(supabase.from('restaurants').update(patch).eq('id', restaurant.id))
+      if (deliveryZonesEnabled) {
+        setDeliveryZones(cleanedZones)
+      }
       toast('Información guardada')
       onSaved()
     } catch (e2) { setErr(errMsg(e2)) } finally { setBusy(false) }
@@ -110,6 +168,81 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
           <Field label="Teléfono"><Input value={f.phone} onChange={set('phone')} disabled={disabled} inputMode="tel" /></Field>
           <Field label="WhatsApp para pedidos" hint="Número con o sin código de país"><Input value={f.whatsapp} onChange={set('whatsapp')} disabled={disabled} inputMode="tel" /></Field>
         </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Costo de delivery por zonas</h2>
+            <p className="text-xs text-slate-500">Opcional. Actívalo si cobras un monto distinto según la zona o distrito (ej.: Ate a {currencyLabel} 5.00).</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={deliveryZonesEnabled}
+            aria-label="Activar costo de delivery por zonas"
+            disabled={disabled}
+            onClick={() => setDeliveryZonesEnabled((v) => !v)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              deliveryZonesEnabled ? 'bg-brand-600' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                deliveryZonesEnabled ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {deliveryZonesEnabled && (
+          <div className="space-y-3 border-t border-slate-100 pt-3">
+            {deliveryZones.map((z) => (
+              <div key={z.id} className="grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_140px_auto]">
+                <Field label="Zona o sector" hint="Ej.: Ate, Santa Anita, Centro">
+                  <Input
+                    value={z.name}
+                    disabled={disabled}
+                    maxLength={80}
+                    placeholder="Ej.: Ate"
+                    onChange={(e) => updateZone(z.id, { name: e.target.value })}
+                  />
+                </Field>
+                <Field label={`Costo (${currencyLabel})`} hint="0 = Gratis">
+                  <Input
+                    type="number"
+                    step="0.50"
+                    min="0"
+                    value={z.price}
+                    disabled={disabled}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value)
+                      updateZone(z.id, { price: Number.isNaN(val) ? 0 : val })
+                    }}
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => removeZone(z.id)}
+                >
+                  Quitar
+                </Button>
+              </div>
+            ))}
+
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={disabled || deliveryZones.length >= 30}
+              onClick={addZone}
+            >
+              Agregar zona
+            </Button>
+          </div>
+        )}
       </Card>
 
       <Card className="space-y-4">

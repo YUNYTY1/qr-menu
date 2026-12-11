@@ -568,6 +568,8 @@ function Inner({ data, slug, preview }: Props) {
           branchId={branch?.id ?? null}
           onBranch={chooseBranch}
           phone={contact}
+          deliveryZonesEnabled={r.delivery_zones_enabled}
+          deliveryZones={r.delivery_zones}
           onClose={() => setCartOpen(false)}
           onSent={() => { cart.clear(); setCartOpen(false) }}
         />

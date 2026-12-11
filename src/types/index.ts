@@ -24,6 +24,12 @@ export interface Socials { instagram?: string; facebook?: string; tiktok?: strin
 /** Franja de horario: days 0 = domingo ... 6 = sábado; open/close en "HH:MM" (24 h). */
 export interface ScheduleSlot { days: number[]; open: string; close: string }
 
+export interface DeliveryZone {
+  id: string
+  name: string
+  price: number
+}
+
 export interface Restaurant {
   id: string
   slug: string
@@ -44,12 +50,15 @@ export interface Restaurant {
   delivery_time?: string | null
   timezone?: string
   schedule?: ScheduleSlot[]
+  delivery_zones_enabled?: boolean
+  delivery_zones?: DeliveryZone[]
   created_at: string
 }
 
 export type PublicRestaurant = Pick<Restaurant,
   'id' | 'slug' | 'name' | 'description' | 'address' | 'map_location' | 'phone' | 'whatsapp' | 'currency' | 'logo_url' | 'cover_url' | 'hours' | 'socials'
-  | 'cuisine' | 'city' | 'delivery_time' | 'timezone' | 'schedule'>
+  | 'cuisine' | 'city' | 'delivery_time' | 'timezone' | 'schedule'
+  | 'delivery_zones_enabled' | 'delivery_zones'>
 
 export interface Subscription {
   id: string

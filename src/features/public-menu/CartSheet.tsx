@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import type { Branch } from '@/types'
+import { useEffect, useState } from 'react'
+import type { Branch, DeliveryZone } from '@/types'
 import { money } from '@/lib/format'
 import { prettyTitle } from '@/lib/text'
 import {
@@ -39,6 +39,8 @@ export function CartSheet({
   branchId,
   onBranch,
   phone,
+  deliveryZonesEnabled = false,
+  deliveryZones = [],
   onClose,
   onSent,
 }: {
@@ -49,11 +51,14 @@ export function CartSheet({
   branchId: string | null
   onBranch: (id: string) => void
   phone: string | null | undefined
+  deliveryZonesEnabled?: boolean
+  deliveryZones?: DeliveryZone[]
   onClose: () => void
   onSent: () => void
 }) {
   const cart = useCart()
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('delivery')
+  const [selectedZoneId, setSelectedZoneId] = useState<string>(() => deliveryZones[0]?.id ?? '')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [address, setAddress] = useState('')
@@ -67,9 +72,35 @@ export function CartSheet({
   const [sending, setSending] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
 
+  const hasConfiguredZones = Boolean(deliveryZonesEnabled && Array.isArray(deliveryZones) && deliveryZones.length > 0)
+  const activeZones = hasConfiguredZones ? deliveryZones : []
+
+  useEffect(() => {
+    if (!hasConfiguredZones) {
+      setSelectedZoneId('')
+      return
+    }
+    if (!activeZones.some((z) => z.id === selectedZoneId)) {
+      setSelectedZoneId(activeZones[0]?.id ?? '')
+    }
+  }, [hasConfiguredZones, activeZones, selectedZoneId])
+
+  const selectedZone =
+    deliveryType === 'delivery' && hasConfiguredZones
+      ? activeZones.find((z) => z.id === selectedZoneId) ?? activeZones[0] ?? null
+      : null
+
+  const deliveryFee =
+    deliveryType === 'delivery' && selectedZone
+      ? Math.max(0, Number(selectedZone.price) || 0)
+      : 0
+
+  const finalTotal = cart.total + deliveryFee
+
   const branch = branches.find((b) => b.id === branchId)
   const hasLocation = !!coords
-  const hasValidDelivery = deliveryType === 'pickup' || (address.trim().length >= 4 && hasLocation)
+  const hasValidZone = deliveryType === 'pickup' || !hasConfiguredZones || !!selectedZone
+  const hasValidDelivery = deliveryType === 'pickup' || (address.trim().length >= 4 && hasLocation && hasValidZone)
   const hasValidPhone = deliveryType === 'pickup' || customerPhone.replace(/\D/g, '').length >= 7
   const canSend =
     cart.lines.length > 0 &&
@@ -116,10 +147,16 @@ export function CartSheet({
       price: l.price,
       qty: l.qty,
     }))
-    let total = cart.total
+    let total = finalTotal
     const lat = deliveryType === 'delivery' ? coords?.lat ?? null : null
     const lng = deliveryType === 'delivery' ? coords?.lng ?? null : null
     const locationUrl = deliveryType === 'delivery' ? googleMapsUrl(lat, lng) : null
+
+    const zoneNotePrefix =
+      deliveryType === 'delivery' && selectedZone
+        ? `Zona delivery: ${selectedZone.name} (${deliveryFee > 0 ? money(cur, deliveryFee) : 'Gratis'})`
+        : ''
+    const combinedNotes = [zoneNotePrefix, notes.trim()].filter(Boolean).join(' · ')
 
     try {
       const { data, error } = await supabase.rpc('create_order', {
@@ -133,7 +170,7 @@ export function CartSheet({
         p_longitude: lng,
         p_payment_method: paymentMethod,
         p_cash_amount: paymentMethod === 'efectivo' ? cashAmount.trim() || null : null,
-        p_notes: notes.trim() || null,
+        p_notes: combinedNotes || null,
         p_items: cart.lines.map((l) => ({
           id: l.id,
           qty: l.qty,
@@ -166,7 +203,7 @@ export function CartSheet({
           price: Number(i.price),
           qty: Number(i.qty),
         }))
-        total = Number(data.total)
+        total = Number(data.total) + deliveryFee
       }
     } catch (e) {
       console.error('No se pudo registrar el pedido:', e)
@@ -181,6 +218,8 @@ export function CartSheet({
       ticketUrl,
       locationUrl,
       deliveryType,
+      deliveryZoneName: selectedZone?.name ?? null,
+      deliveryZonePrice: selectedZone ? deliveryFee : null,
       customerName,
       customerPhone,
       address,
@@ -266,6 +305,28 @@ export function CartSheet({
 
               {deliveryType === 'delivery' && (
                 <>
+                  {hasConfiguredZones && (
+                    <label className="block text-sm">
+                      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--card-muted)]">
+                        Zona de envío *
+                      </span>
+                      <select
+                        value={selectedZone?.id ?? ''}
+                        onChange={(e) => setSelectedZoneId(e.target.value)}
+                        className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--card-text)] outline-none focus:border-[var(--primary)]"
+                      >
+                        {activeZones.map((zone) => {
+                          const price = Math.max(0, Number(zone.price) || 0)
+                          return (
+                            <option key={zone.id} value={zone.id}>
+                              {zone.name} — {price > 0 ? money(cur, price) : 'Gratis'}
+                            </option>
+                          )
+                        })}
+                      </select>
+                    </label>
+                  )}
+
                   <input
                     type="text"
                     value={address}
@@ -363,7 +424,7 @@ export function CartSheet({
                       <ul className="mt-0.5 space-y-0.5 text-[11px] text-[var(--card-muted)]">
                         {l.selectedOptions.map((o) => (
                           <li key={o.id} className="truncate">
-                            • {prettyTitle(o.name)}
+                            - {prettyTitle(o.name)}
                             {o.price_delta > 0 ? ` (+${money(cur, o.price_delta)})` : ''}
                           </li>
                         ))}
@@ -428,9 +489,23 @@ export function CartSheet({
           </>
         )}
 
-        <div className="flex items-center justify-between border-t border-[var(--card-border)] pt-4">
-          <span className="text-sm text-[var(--card-muted)]">Total estimado</span>
-          <span className="text-xl font-bold">{money(cur, cart.total)}</span>
+        <div className="space-y-1.5 border-t border-[var(--card-border)] pt-4">
+          {deliveryType === 'delivery' && selectedZone && (
+            <>
+              <div className="flex items-center justify-between text-xs text-[var(--card-muted)]">
+                <span>Subtotal</span>
+                <span>{money(cur, cart.total)}</span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-[var(--card-muted)]">
+                <span>Delivery ({selectedZone.name})</span>
+                <span>{deliveryFee > 0 ? money(cur, deliveryFee) : 'Gratis'}</span>
+              </div>
+            </>
+          )}
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-[var(--card-muted)]">Total estimado</span>
+            <span className="text-xl font-bold">{money(cur, finalTotal)}</span>
+          </div>
         </div>
 
         {!phone && <p className="text-xs text-red-500">Este restaurante aún no configuró su WhatsApp.</p>}
