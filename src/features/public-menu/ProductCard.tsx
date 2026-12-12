@@ -51,7 +51,7 @@ function FavBtn({ fav, onFav, soft = '', overlay = false, sm = false }: { fav: b
 const SOLD_OUT_BADGE = 'rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold text-white'
 
 export function ProductCard({
-  p, available, theme, cur, preview, fav, delay, onOpen, onAdd, onFav,
+  p, available, theme, cur, preview, fav, delay, orderingEnabled = true, onOpen, onAdd, onFav,
 }: {
   p: Product
   available: boolean
@@ -60,6 +60,7 @@ export function ProductCard({
   preview: boolean
   fav: boolean
   delay: number
+  orderingEnabled?: boolean
   onOpen: () => void
   onAdd: () => void
   onFav: () => void
@@ -107,9 +108,11 @@ export function ProductCard({
               Agotado
             </span>
           )}
-          <div className="absolute right-2 top-2">
-            <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
-          </div>
+          {orderingEnabled && (
+            <div className="absolute right-2 top-2">
+              <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
+            </div>
+          )}
         </div>
         <div className="mt-2 min-w-0">
           <span className="block whitespace-nowrap text-base font-extrabold leading-tight">
@@ -142,7 +145,7 @@ export function ProductCard({
           )}
           <div className="mt-auto flex items-center justify-between gap-1.5 pt-2">
             <span className="whitespace-nowrap text-[15px] font-extrabold">{money(cur, p.price)}</span>
-            <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
+            {orderingEnabled && <AddBtn name={name} available={available} onAdd={handleQuickAdd} />}
           </div>
         </div>
       </article>
@@ -157,7 +160,9 @@ export function ProductCard({
           <Media p={p} available={available} className="aspect-square w-full" />
           {!available && <span className="absolute left-1 top-1 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white">Agotado</span>}
           <div className="absolute right-1 top-1"><FavBtn overlay sm fav={fav} onFav={onFav} /></div>
-          <div className="absolute bottom-1.5 right-1.5"><AddBtn sm name={name} available={available} onAdd={handleQuickAdd} /></div>
+          {orderingEnabled && (
+            <div className="absolute bottom-1.5 right-1.5"><AddBtn sm name={name} available={available} onAdd={handleQuickAdd} /></div>
+          )}
         </div>
         <div className="min-w-0 p-2">
           <h3 className="line-clamp-2 break-words text-xs font-bold leading-tight">{name}</h3>
@@ -185,7 +190,7 @@ export function ProductCard({
           <span className="whitespace-nowrap text-base font-extrabold">{money(cur, p.price)}</span>
           <div className="flex items-center gap-1.5">
             <FavBtn fav={fav} onFav={onFav} soft={soft} />
-            <AddBtn sm name={name} available={available} onAdd={handleQuickAdd} />
+            {orderingEnabled && <AddBtn sm name={name} available={available} onAdd={handleQuickAdd} />}
           </div>
         </div>
       </article>
@@ -220,7 +225,7 @@ export function ProductCard({
         )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <span className="whitespace-nowrap text-lg font-extrabold">{money(cur, p.price)}</span>
-          <AddBtn name={name} available={available} onAdd={handleQuickAdd} />
+          {orderingEnabled && <AddBtn name={name} available={available} onAdd={handleQuickAdd} />}
         </div>
       </div>
     </article>

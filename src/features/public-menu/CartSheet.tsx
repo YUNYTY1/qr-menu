@@ -39,6 +39,8 @@ export function CartSheet({
   branchId,
   onBranch,
   phone,
+  deliveryEnabled = true,
+  pickupEnabled = true,
   deliveryZonesEnabled = false,
   deliveryZones = [],
   onClose,
@@ -51,13 +53,17 @@ export function CartSheet({
   branchId: string | null
   onBranch: (id: string) => void
   phone: string | null | undefined
+  deliveryEnabled?: boolean
+  pickupEnabled?: boolean
   deliveryZonesEnabled?: boolean
   deliveryZones?: DeliveryZone[]
   onClose: () => void
   onSent: () => void
 }) {
   const cart = useCart()
-  const [deliveryType, setDeliveryType] = useState<DeliveryType>('delivery')
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>(() =>
+    deliveryEnabled ? 'delivery' : 'pickup'
+  )
   const [selectedZoneId, setSelectedZoneId] = useState<string>(() => deliveryZones[0]?.id ?? '')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -71,6 +77,17 @@ export function CartSheet({
   const [notes, setNotes] = useState('')
   const [sending, setSending] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
+
+  // Garantiza que la modalidad elegida coincida con las modalidades habilitadas por el restaurante
+  useEffect(() => {
+    if (deliveryType === 'delivery' && !deliveryEnabled && pickupEnabled) {
+      setDeliveryType('pickup')
+      setCoords(null)
+      setLocError(null)
+    } else if (deliveryType === 'pickup' && !pickupEnabled && deliveryEnabled) {
+      setDeliveryType('delivery')
+    }
+  }, [deliveryEnabled, pickupEnabled, deliveryType])
 
   const hasConfiguredZones = Boolean(deliveryZonesEnabled && Array.isArray(deliveryZones) && deliveryZones.length > 0)
   const activeZones = hasConfiguredZones ? deliveryZones : []
@@ -103,6 +120,7 @@ export function CartSheet({
   const hasValidDelivery = deliveryType === 'pickup' || (address.trim().length >= 4 && hasLocation && hasValidZone)
   const hasValidPhone = deliveryType === 'pickup' || customerPhone.replace(/\D/g, '').length >= 7
   const canSend =
+    (deliveryEnabled || pickupEnabled) &&
     cart.lines.length > 0 &&
     !!phone &&
     cleanPhone(phone).length >= 9 &&
@@ -252,32 +270,38 @@ export function CartSheet({
 
         {cart.lines.length > 0 && (
           <>
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--card-border)] p-1">
-              {(
-                [
-                  { id: 'delivery', label: 'Delivery' },
-                  { id: 'pickup', label: 'Recojo en tienda' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setDeliveryType(opt.id)
-                    if (opt.id === 'pickup') {
-                      setCoords(null)
-                      setLocError(null)
-                    }
-                  }}
-                  className={`rounded-lg py-2 text-xs font-semibold transition ${deliveryType === opt.id
-                      ? 'bg-[var(--btn)] text-[var(--on-btn)] shadow-sm'
-                      : 'text-[var(--card-muted)] hover:text-[var(--card-text)]'
-                    }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            {deliveryEnabled && pickupEnabled ? (
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--card-border)] p-1">
+                {(
+                  [
+                    { id: 'delivery', label: 'Delivery' },
+                    { id: 'pickup', label: 'Recojo en tienda' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setDeliveryType(opt.id)
+                      if (opt.id === 'pickup') {
+                        setCoords(null)
+                        setLocError(null)
+                      }
+                    }}
+                    className={`rounded-lg py-2 text-xs font-semibold transition ${deliveryType === opt.id
+                        ? 'bg-[var(--btn)] text-[var(--on-btn)] shadow-sm'
+                        : 'text-[var(--card-muted)] hover:text-[var(--card-text)]'
+                      }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[var(--card-border)] bg-[var(--secondary)]/50 px-3.5 py-2 text-center text-xs font-semibold text-[var(--card-text)]">
+                Modalidad: {deliveryEnabled ? 'Delivery a domicilio' : 'Recojo en tienda'}
+              </div>
+            )}
 
             <div className="space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--card-muted)]">

@@ -94,6 +94,7 @@ export function ProductSheet({
   p,
   available,
   closed = false,
+  orderingEnabled = true,
   cur,
   onClose,
   onAdd,
@@ -101,6 +102,7 @@ export function ProductSheet({
   p: Product
   available: boolean
   closed?: boolean
+  orderingEnabled?: boolean
   cur: string
   onClose: () => void
   onAdd: (selectedOptions: SelectedCartOption[]) => void
@@ -122,6 +124,7 @@ export function ProductSheet({
   }, [p.id])
 
   function toggleOption(groupId: string, mode: 'single' | 'multiple', optionId: string) {
+    if (!orderingEnabled) return
     setSelectedByGroup((prev) => {
       const current = prev[groupId] ?? []
       if (mode === 'single') {
@@ -184,38 +187,43 @@ export function ProductSheet({
                 <div key={grp.id} className="space-y-1.5">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="text-xs font-bold uppercase tracking-wide">{prettyTitle(grp.name)}</p>
-                    <span className="text-[11px] text-[var(--card-muted)]">
-                      {isSingle ? 'Opcional · 1 sola (toca de nuevo para quitar)' : 'Opcional · varias'}
-                    </span>
+                    {orderingEnabled && (
+                      <span className="text-[11px] text-[var(--card-muted)]">
+                        {isSingle ? 'Opcional · 1 sola (toca de nuevo para quitar)' : 'Opcional · varias'}
+                      </span>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     {grp.options.map((opt) => {
-                      const active = picked.has(opt.id)
+                      const active = orderingEnabled && picked.has(opt.id)
                       const delta = Number(opt.price_delta) || 0
                       return (
                         <button
                           key={opt.id}
                           type="button"
+                          disabled={!orderingEnabled}
                           onClick={() => toggleOption(grp.id, grp.selection_mode, opt.id)}
                           aria-pressed={active}
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition ${
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition disabled:cursor-default ${
                             active
                               ? 'border-[var(--primary)] bg-[var(--primary)]/10 font-semibold'
                               : 'border-[var(--card-border)] hover:border-[var(--primary)]/50'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center border ${
-                                isSingle ? 'rounded-full' : 'rounded'
-                              } ${
-                                active
-                                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                                  : 'border-[var(--card-muted)]'
-                              }`}
-                            >
-                              {active && <span className={isSingle ? 'h-1.5 w-1.5 rounded-full bg-current' : 'text-[10px] font-bold leading-none'}>✓</span>}
-                            </span>
+                            {orderingEnabled && (
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center border ${
+                                  isSingle ? 'rounded-full' : 'rounded'
+                                } ${
+                                  active
+                                    ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                                    : 'border-[var(--card-muted)]'
+                                }`}
+                              >
+                                {active && <span className={isSingle ? 'h-1.5 w-1.5 rounded-full bg-current' : 'text-[10px] font-bold leading-none'}>✓</span>}
+                              </span>
+                            )}
                             <span className="truncate">{prettyTitle(opt.name)}</span>
                           </span>
                           <span className="shrink-0 text-xs font-bold text-[var(--card-muted)]">
@@ -231,14 +239,16 @@ export function ProductSheet({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => onAdd(chosenOptions)}
-          disabled={!available || closed}
-          className="mt-2 w-full rounded-xl bg-[var(--btn)] py-3 font-semibold text-[var(--on-btn)] transition active:scale-[0.98] disabled:opacity-40"
-        >
-          {closed ? 'Cerrado por ahora' : available ? `Agregar al pedido · ${money(cur, unitPrice)}` : 'Agotado'}
-        </button>
+        {orderingEnabled && (
+          <button
+            type="button"
+            onClick={() => onAdd(chosenOptions)}
+            disabled={!available || closed}
+            className="mt-2 w-full rounded-xl bg-[var(--btn)] py-3 font-semibold text-[var(--on-btn)] transition active:scale-[0.98] disabled:opacity-40"
+          >
+            {closed ? 'Cerrado por ahora' : available ? `Agregar al pedido · ${money(cur, unitPrice)}` : 'Agotado'}
+          </button>
+        )}
       </div>
     </Sheet>
   )
@@ -248,12 +258,14 @@ export function PromotionSheet({
   promo,
   cur,
   closed = false,
+  orderingEnabled = true,
   onClose,
   onAdd,
 }: {
   promo: Promotion
   cur: string
   closed?: boolean
+  orderingEnabled?: boolean
   onClose: () => void
   onAdd?: () => void
 }) {
@@ -265,7 +277,8 @@ export function PromotionSheet({
 
   if (!promo.image_url) return null
 
-  const canOrder = promo.price != null
+  const hasPrice = promo.price != null
+  const canOrder = orderingEnabled && hasPrice
 
   return (
     <div
@@ -300,18 +313,18 @@ export function PromotionSheet({
           {promo.description && (
             <p className="text-sm text-[var(--card-muted)]">{prettySentence(promo.description)}</p>
           )}
+          {hasPrice && (
+            <p className="text-xl font-extrabold text-[var(--primary)]">{money(cur, promo.price!)}</p>
+          )}
           {canOrder && (
-            <>
-              <p className="text-xl font-extrabold text-[var(--primary)]">{money(cur, promo.price!)}</p>
-              <button
-                type="button"
-                onClick={onAdd}
-                disabled={closed}
-                className="mt-2 w-full rounded-xl bg-[var(--btn)] py-3 font-semibold text-[var(--on-btn)] transition active:scale-[0.98] disabled:opacity-40"
-              >
-                {closed ? 'Cerrado por ahora' : 'Agregar promoción al pedido'}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onAdd}
+              disabled={closed}
+              className="mt-2 w-full rounded-xl bg-[var(--btn)] py-3 font-semibold text-[var(--on-btn)] transition active:scale-[0.98] disabled:opacity-40"
+            >
+              {closed ? 'Cerrado por ahora' : 'Agregar promoción al pedido'}
+            </button>
           )}
         </div>
       </div>

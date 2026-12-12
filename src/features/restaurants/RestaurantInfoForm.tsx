@@ -40,6 +40,8 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
   })
   const [schedule, setSchedule] = useState<ScheduleSlot[]>(restaurant.schedule ?? [])
   const [socials, setSocials] = useState<Socials>(restaurant.socials ?? {})
+  const [deliveryEnabled, setDeliveryEnabled] = useState<boolean>(restaurant.delivery_enabled ?? true)
+  const [pickupEnabled, setPickupEnabled] = useState<boolean>(restaurant.pickup_enabled ?? true)
   const [deliveryZonesEnabled, setDeliveryZonesEnabled] = useState<boolean>(Boolean(restaurant.delivery_zones_enabled))
   const [deliveryZones, setDeliveryZones] = useState<DeliveryZone[]>(
     Array.isArray(restaurant.delivery_zones) && restaurant.delivery_zones.length > 0
@@ -68,6 +70,20 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
   const zones = TIMEZONES.some(([v]) => v === f.timezone) ? TIMEZONES : [...TIMEZONES, [f.timezone, f.timezone] as [string, string]]
   const mapPreview = parseMapLocation(f.map_location)
   const currencyLabel = (f.currency.trim() || 'S/').trim()
+  const effectiveZonesEnabled = deliveryEnabled && deliveryZonesEnabled
+
+  const modeSummary = (() => {
+    if (!deliveryEnabled && !pickupEnabled) {
+      return 'Modo solo carta informativa: se muestran tus productos y precios, pero sin carrito ni pedidos por WhatsApp.'
+    }
+    if (deliveryEnabled && pickupEnabled) {
+      return 'Pedidos activos: el cliente podrá elegir entre Delivery y Recojo en tienda.'
+    }
+    if (deliveryEnabled) {
+      return 'Solo Delivery activo: los pedidos se enviarán únicamente con entrega a domicilio.'
+    }
+    return 'Solo Recojo en tienda activo: los pedidos serán únicamente para recoger en el local.'
+  })()
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -86,7 +102,7 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
     }
 
     let cleanedZones: DeliveryZone[] = []
-    if (deliveryZonesEnabled) {
+    if (effectiveZonesEnabled) {
       for (const z of deliveryZones) {
         const nameClean = z.name.trim()
         const priceNum = Number(z.price)
@@ -123,12 +139,14 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
         phone: f.phone.trim() || null, whatsapp: f.whatsapp.trim() || null, currency: currencyLabel,
         cuisine: f.cuisine.trim() || null, city: f.city.trim() || null, delivery_time: f.delivery_time.trim() || null,
         timezone: f.timezone, schedule: cleaned, hours, socials,
-        delivery_zones_enabled: deliveryZonesEnabled,
+        delivery_enabled: deliveryEnabled,
+        pickup_enabled: pickupEnabled,
+        delivery_zones_enabled: effectiveZonesEnabled,
         delivery_zones: cleanedZones,
       }
       if (canEditSlug) patch.slug = f.slug.trim()
       await unwrap(supabase.from('restaurants').update(patch).eq('id', restaurant.id))
-      if (deliveryZonesEnabled) {
+      if (effectiveZonesEnabled) {
         setDeliveryZones(cleanedZones)
       }
       toast('Información guardada')
@@ -171,79 +189,148 @@ export default function RestaurantInfoForm({ restaurant, canEditSlug, disabled, 
       </Card>
 
       <Card className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Costo de delivery por zonas</h2>
-            <p className="text-xs text-slate-500">Opcional. Actívalo si cobras un monto distinto según la zona o distrito (ej.: Ate a {currencyLabel} 5.00).</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={deliveryZonesEnabled}
-            aria-label="Activar costo de delivery por zonas"
-            disabled={disabled}
-            onClick={() => setDeliveryZonesEnabled((v) => !v)}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              deliveryZonesEnabled ? 'bg-brand-600' : 'bg-slate-300'
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                deliveryZonesEnabled ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </button>
+        <div>
+          <h2 className="font-semibold">Tipo de carta y pedidos</h2>
+          <p className="text-xs text-slate-500">
+            Elige si recibes pedidos por delivery, recojo en tienda, uno solo o si tu carta es solo informativa.
+          </p>
         </div>
 
-        {deliveryZonesEnabled && (
-          <div className="space-y-3 border-t border-slate-100 pt-3">
-            {deliveryZones.map((z) => (
-              <div key={z.id} className="grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_140px_auto]">
-                <Field label="Zona o sector" hint="Ej.: Ate, Santa Anita, Centro">
-                  <Input
-                    value={z.name}
-                    disabled={disabled}
-                    maxLength={80}
-                    placeholder="Ej.: Ate"
-                    onChange={(e) => updateZone(z.id, { name: e.target.value })}
-                  />
-                </Field>
-                <Field label={`Costo (${currencyLabel})`} hint="0 = Gratis">
-                  <Input
-                    type="number"
-                    step="0.50"
-                    min="0"
-                    value={z.price}
-                    disabled={disabled}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value)
-                      updateZone(z.id, { price: Number.isNaN(val) ? 0 : val })
-                    }}
-                  />
-                </Field>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={disabled}
-                  onClick={() => removeZone(z.id)}
-                >
-                  Quitar
-                </Button>
-              </div>
-            ))}
-
-            <Button
+        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-3.5">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div>
+              <p className="text-sm font-medium text-slate-900">Pedidos por Delivery</p>
+              <p className="text-xs text-slate-500">Permite que el cliente pida envío a domicilio.</p>
+            </div>
+            <button
               type="button"
-              size="sm"
-              variant="secondary"
-              disabled={disabled || deliveryZones.length >= 30}
-              onClick={addZone}
+              role="switch"
+              aria-checked={deliveryEnabled}
+              aria-label="Activar pedidos por Delivery"
+              disabled={disabled}
+              onClick={() => setDeliveryEnabled((v) => !v)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                deliveryEnabled ? 'bg-brand-600' : 'bg-slate-300'
+              }`}
             >
-              Agregar zona
-            </Button>
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                  deliveryEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
-        )}
+
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div>
+              <p className="text-sm font-medium text-slate-900">Recojo en tienda</p>
+              <p className="text-xs text-slate-500">Permite que el cliente pida para recoger en el local.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pickupEnabled}
+              aria-label="Activar recojo en tienda"
+              disabled={disabled}
+              onClick={() => setPickupEnabled((v) => !v)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                pickupEnabled ? 'bg-brand-600' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                  pickupEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <p className={`rounded-lg p-3 text-xs font-medium ${
+          !deliveryEnabled && !pickupEnabled
+            ? 'bg-amber-50 text-amber-900'
+            : 'bg-slate-50 text-slate-700'
+        }`}>
+          {modeSummary}
+        </p>
       </Card>
+
+      {deliveryEnabled && (
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Costo de delivery por zonas</h2>
+              <p className="text-xs text-slate-500">Opcional. Actívalo si cobras un monto distinto según la zona o distrito (ej.: Ate a {currencyLabel} 5.00).</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={deliveryZonesEnabled}
+              aria-label="Activar costo de delivery por zonas"
+              disabled={disabled}
+              onClick={() => setDeliveryZonesEnabled((v) => !v)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                deliveryZonesEnabled ? 'bg-brand-600' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                  deliveryZonesEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {deliveryZonesEnabled && (
+            <div className="space-y-3 border-t border-slate-100 pt-3">
+              {deliveryZones.map((z) => (
+                <div key={z.id} className="grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_140px_auto]">
+                  <Field label="Zona o sector" hint="Ej.: Ate, Santa Anita, Centro">
+                    <Input
+                      value={z.name}
+                      disabled={disabled}
+                      maxLength={80}
+                      placeholder="Ej.: Ate"
+                      onChange={(e) => updateZone(z.id, { name: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={`Costo (${currencyLabel})`} hint="0 = Gratis">
+                    <Input
+                      type="number"
+                      step="0.50"
+                      min="0"
+                      value={z.price}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value)
+                        updateZone(z.id, { price: Number.isNaN(val) ? 0 : val })
+                      }}
+                    />
+                  </Field>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disabled}
+                    onClick={() => removeZone(z.id)}
+                  >
+                    Quitar
+                  </Button>
+                </div>
+              ))}
+
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={disabled || deliveryZones.length >= 30}
+                onClick={addZone}
+              >
+                Agregar zona
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card className="space-y-4">
         <div className="flex items-center justify-between gap-3">

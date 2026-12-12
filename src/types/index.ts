@@ -50,6 +50,8 @@ export interface Restaurant {
   delivery_time?: string | null
   timezone?: string
   schedule?: ScheduleSlot[]
+  delivery_enabled?: boolean
+  pickup_enabled?: boolean
   delivery_zones_enabled?: boolean
   delivery_zones?: DeliveryZone[]
   created_at: string
@@ -58,7 +60,7 @@ export interface Restaurant {
 export type PublicRestaurant = Pick<Restaurant,
   'id' | 'slug' | 'name' | 'description' | 'address' | 'map_location' | 'phone' | 'whatsapp' | 'currency' | 'logo_url' | 'cover_url' | 'hours' | 'socials'
   | 'cuisine' | 'city' | 'delivery_time' | 'timezone' | 'schedule'
-  | 'delivery_zones_enabled' | 'delivery_zones'>
+  | 'delivery_enabled' | 'pickup_enabled' | 'delivery_zones_enabled' | 'delivery_zones'>
 
 export interface Subscription {
   id: string

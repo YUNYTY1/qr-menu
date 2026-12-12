@@ -87,9 +87,15 @@ function Inner({ data, slug, preview }: Props) {
     } catch { return [] }
   })
   const cur = r.currency || 'S/'
+  const deliveryEnabled = r.delivery_enabled ?? true
+  const pickupEnabled = r.pickup_enabled ?? true
+  const orderingEnabled = deliveryEnabled || pickupEnabled
   const rs = (base: string, wide: string) => (preview ? base : `${base} ${wide}`)
 
   useEffect(() => { if (!preview) cart.sync(products, promotions) }, [products, promotions]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!orderingEnabled) setCartOpen(false)
+  }, [orderingEnabled])
   useEffect(() => {
     if (preview) return
     try { localStorage.setItem(favKey, JSON.stringify(favs)) } catch { /* sin almacenamiento */ }
@@ -184,14 +190,16 @@ function Inner({ data, slug, preview }: Props) {
           <div className={`relative overflow-hidden bg-[var(--primary)] ${rs('h-44', 'sm:h-60')}`}>
             {r.cover_url && <img src={r.cover_url} alt="" className="h-full w-full object-cover" />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/30" />
-            <div className="absolute right-3 top-3 flex gap-2">
-              <button type="button" onClick={() => { if (preview) return; if (closed) notifyClosed(); else setCartOpen(true) }} aria-label="Ver pedido" className={roundBtn}>
-                <Icon name="cart" />
-                {!preview && cart.count > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--btn)] px-1 text-[10px] font-bold text-[var(--on-btn)]">{cart.count}</span>
-                )}
-              </button>
-            </div>
+            {orderingEnabled && (
+              <div className="absolute right-3 top-3 flex gap-2">
+                <button type="button" onClick={() => { if (preview) return; if (closed) notifyClosed(); else setCartOpen(true) }} aria-label="Ver pedido" className={roundBtn}>
+                  <Icon name="cart" />
+                  {!preview && cart.count > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--btn)] px-1 text-[10px] font-bold text-[var(--on-btn)]">{cart.count}</span>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -495,8 +503,9 @@ function Inner({ data, slug, preview }: Props) {
                 const available = isProductAvailable(p, realBranchId)
                 return (
                   <ProductCard key={`${activeCat}-${p.id}`} p={p} available={available} theme={theme} cur={cur} preview={!!preview}
+                    orderingEnabled={orderingEnabled}
                     fav={favs.includes(p.id)} delay={i} onOpen={() => openProduct(p)}
-                    onAdd={() => { if (preview || !available) return; if (closed) notifyClosed(); else cart.add(p) }} onFav={() => toggleFav(p.id)} />
+                    onAdd={() => { if (preview || !available || !orderingEnabled) return; if (closed) notifyClosed(); else cart.add(p) }} onFav={() => toggleFav(p.id)} />
                 )
               })}
             </div>
@@ -505,7 +514,7 @@ function Inner({ data, slug, preview }: Props) {
       </main>
 
       {/* Barra del pedido */}
-      {!preview && !closed && cart.count > 0 && (
+      {!preview && !closed && orderingEnabled && cart.count > 0 && (
         <div className="sticky bottom-0 z-20 bg-gradient-to-t from-[var(--nav-bg)] via-[var(--nav-bg)] to-transparent p-3">
           <button onClick={() => setCartOpen(true)}
             className="mx-auto flex w-full max-w-4xl items-center justify-between rounded-2xl bg-[var(--btn)] px-5 py-3.5 text-[var(--on-btn)] shadow-xl transition active:scale-[0.99]">
@@ -527,16 +536,16 @@ function Inner({ data, slug, preview }: Props) {
           p={selected}
           available={isProductAvailable(selected, realBranchId)}
           closed={closed}
+          orderingEnabled={orderingEnabled}
           cur={cur}
           onClose={() => setSelected(null)}
           onAdd={(selectedOptions) => {
-            if (!closed && isProductAvailable(selected, realBranchId)) {
-              cart.add({
-                ...selected,
-                selectedOptions,
-              })
-              setSelected(null)
-            }
+            if (!orderingEnabled || closed || !isProductAvailable(selected, realBranchId)) return
+            cart.add({
+              ...selected,
+              selectedOptions,
+            })
+            setSelected(null)
           }}
         />
       )}
@@ -545,9 +554,10 @@ function Inner({ data, slug, preview }: Props) {
           promo={selectedPromo}
           cur={cur}
           closed={closed}
+          orderingEnabled={orderingEnabled}
           onClose={() => setSelectedPromo(null)}
           onAdd={() => {
-            if (closed || selectedPromo.price == null) return
+            if (!orderingEnabled || closed || selectedPromo.price == null) return
             cart.add({
               id: selectedPromo.id,
               name: selectedPromo.title,
@@ -559,7 +569,7 @@ function Inner({ data, slug, preview }: Props) {
           }}
         />
       )}
-      {cartOpen && !closed && (
+      {cartOpen && !closed && orderingEnabled && (
         <CartSheet
           restaurantId={r.id}
           restaurant={r.name}
@@ -568,6 +578,8 @@ function Inner({ data, slug, preview }: Props) {
           branchId={branch?.id ?? null}
           onBranch={chooseBranch}
           phone={contact}
+          deliveryEnabled={deliveryEnabled}
+          pickupEnabled={pickupEnabled}
           deliveryZonesEnabled={r.delivery_zones_enabled}
           deliveryZones={r.delivery_zones}
           onClose={() => setCartOpen(false)}
